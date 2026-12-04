@@ -18,7 +18,7 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
     return homeIds.length > 0 ? homeIds : [state.me.id];
   }, [state.users, state.me.id]);
 
-  const [eaters, setEaters] = useState<number[]>(defaultEaters);
+  const [pickedEaters, setPickedEaters] = useState<number[] | null>(null);
   const [wish, setWish] = useState('');
   const [loadingRecipes, setLoadingRecipes] = useState(false);
   const [result, setResult] = useState<RecipesResult | null>(null);
@@ -27,10 +27,11 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
   const [eatingId, setEatingId] = useState<number | null>(null);
 
   const usersById = useMemo(() => new Map(state.users.map((u) => [u.id, u])), [state.users]);
+  const eaters = (pickedEaters ?? defaultEaters).filter((id) => usersById.has(id));
   const productsById = useMemo(() => new Map(state.products.map((p) => [p.id, p])), [state.products]);
 
   function toggleEater(id: number) {
-    setEaters((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setPickedEaters(eaters.includes(id) ? eaters.filter((x) => x !== id) : [...eaters, id]);
   }
 
   async function toggleEquipment(eqId: string) {

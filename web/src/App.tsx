@@ -202,16 +202,19 @@ export const App: React.FC = () => {
           {tab === 'fridge' && (
             <FridgeView state={state} onRefresh={refreshState} onToast={showToast} />
           )}
-          {tab === 'chef' && (
+          {/* Stay mounted, so AI answers survive switching tabs. */}
+          <div hidden={tab !== 'chef'}>
             <ChefView state={state} onRefresh={refreshState} onToast={showToast} />
-          )}
+          </div>
           {tab === 'home' && (
             <HomeView state={state} onRefresh={refreshState} onToast={showToast} />
           )}
           {tab === 'shopping' && (
             <ShoppingView state={state} onRefresh={refreshState} onToast={showToast} />
           )}
-          {tab === 'chat' && <ChatView onRefresh={refreshState} onToast={showToast} />}
+          <div hidden={tab !== 'chat'}>
+            <ChatView onRefresh={refreshState} onToast={showToast} />
+          </div>
         </div>
       </main>
 
