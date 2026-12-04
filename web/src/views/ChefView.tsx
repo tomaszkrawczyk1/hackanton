@@ -229,7 +229,7 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
         </button>
 
         {/* A changed choice of eaters makes the found time outdated. */}
-        {dinner?.eaters === eaters && (
+        {dinner?.eaters.join() === eaters.join() && (
           <div className={`banner ${dinner.start ? 'banner--info' : 'banner--warn'}`} role="status">
             <span>
               {dinner.start
