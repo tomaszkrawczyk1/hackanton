@@ -688,8 +688,8 @@ func (a *app) shoppingToFridge(w http.ResponseWriter, r *http.Request, u *user) 
 	}
 	defer tx.Rollback()
 	var name string
-	var price int64
-	err = tx.QueryRow("DELETE FROM shopping WHERE id=? AND done=1 RETURNING name,price", pathID(r)).Scan(&name, &price)
+	var price, demo int64
+	err = tx.QueryRow("DELETE FROM shopping WHERE id=? AND done=1 RETURNING name,price,demo", pathID(r)).Scan(&name, &price, &demo)
 	if err == sql.ErrNoRows {
 		return nil, userErr{404, "Tej pozycji nie ma już wśród kupionych."}
 	}
@@ -697,6 +697,9 @@ func (a *app) shoppingToFridge(w http.ResponseWriter, r *http.Request, u *user) 
 		return nil, err
 	}
 	if err := a.insertProduct(tx, productIn{Name: name, Price: float64(price) / 100}, nil, a.now().In(a.loc)); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec("UPDATE products SET demo=? WHERE id=last_insert_rowid()", demo); err != nil {
 		return nil, err
 	}
 	return nil, tx.Commit()
