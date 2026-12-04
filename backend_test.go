@@ -292,3 +292,32 @@ func TestReceiptKeepsHistoricalDateAndChecksCents(t *testing.T) {
 		t.Fatalf("paragon: %+v %v", got, err)
 	}
 }
+
+func TestLoginLimitCountsOnlyFailures(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	execTestSQL(t, a, "INSERT INTO settings VALUES('invite','sample')")
+	send := func(path, password string) int {
+		r := httptest.NewRequest("POST", path, strings.NewReader(`{"name":"Limit","password":"`+password+`","code":"sample"}`))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Cf-Connecting-Ip", "192.0.2.77")
+		w := httptest.NewRecorder()
+		a.routes().ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := send("/api/join", "good-password"); code != 200 {
+		t.Fatal(code)
+	}
+	for i := range 16 {
+		if code := send("/api/login", "good-password"); code != 200 {
+			t.Fatalf("login %d: %d", i, code)
+		}
+	}
+	for i := range 15 {
+		if code := send("/api/login", "wrong-password"); code != 403 {
+			t.Fatalf("failure %d: %d", i, code)
+		}
+	}
+	if code := send("/api/login", "good-password"); code != 429 {
+		t.Fatalf("after the limit: %d", code)
+	}
+}
