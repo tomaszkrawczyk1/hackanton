@@ -161,6 +161,9 @@ export const api = {
       timeoutMs: 75_000,
     }),
 
+  findDinner: (eaters: number[]) =>
+    request<{ start: number }>('api/dinner', { method: 'POST', json: { eaters } }),
+
   addMeal: (title: string, uses: { id: number; left_pct: number }[]) =>
     request<{ ok: boolean }>('api/meals', { method: 'POST', json: { title, uses } }),
 

@@ -568,6 +568,10 @@ export async function mockRequest<T>(
     return res as T;
   }
 
+  if (path === 'api/dinner' && method === 'POST') {
+    return { start: unixAt(now, 1, 18) } as T;
+  }
+
   if (path === 'api/meals' && method === 'POST') {
     const body = options.json as { title: string; uses: { id: number; left_pct: number }[] };
     for (const u of body.uses) {

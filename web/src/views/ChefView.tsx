@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { api, ApiError } from '../api';
 import { EQUIPMENT_OPTIONS } from '../constants';
-import { formatRelativeTime, userInitial } from '../format';
+import { formatDateTimeShort, formatRelativeTime, userInitial } from '../format';
 import type { AppState, Recipe, RecipesResult } from '../types';
 import { CheckIcon, EquipmentSvg, SparkIcon } from '../components/Icons';
 import { Sheet } from '../components/Sheet';
@@ -22,6 +22,8 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
   const [wish, setWish] = useState('');
   const [loadingRecipes, setLoadingRecipes] = useState(false);
   const [result, setResult] = useState<RecipesResult | null>(null);
+  const [findingDinner, setFindingDinner] = useState(false);
+  const [dinner, setDinner] = useState<{ eaters: number[]; start: number } | null>(null);
   const [savingEq, setSavingEq] = useState(false);
   const [cookingRecipe, setCookingRecipe] = useState<Recipe | null>(null);
   const [eatingId, setEatingId] = useState<number | null>(null);
@@ -49,8 +51,7 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
     }
   }
 
-  async function handleGenerate(e: React.FormEvent) {
-    e.preventDefault();
+  async function proposeRecipes() {
     if (eaters.length === 0) {
       onToast('Wybierz przynajmniej jedną osobę.', 'error');
       return;
@@ -63,6 +64,19 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
       onToast(err instanceof ApiError ? err.message : 'Nie udało się wygenerować przepisów.', 'error');
     } finally {
       setLoadingRecipes(false);
+    }
+  }
+
+  async function planDinner() {
+    setFindingDinner(true);
+    try {
+      const { start } = await api.findDinner(eaters);
+      setDinner({ eaters, start });
+      if (start) await proposeRecipes();
+    } catch (err) {
+      onToast(err instanceof ApiError ? err.message : 'Nie udało się znaleźć terminu.', 'error');
+    } finally {
+      setFindingDinner(false);
     }
   }
 
@@ -128,7 +142,13 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
         </section>
       )}
 
-      <form className="section-block chef-form" onSubmit={handleGenerate}>
+      <form
+        className="section-block chef-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          proposeRecipes();
+        }}
+      >
         <div className="form-group">
           <label>Kto je?</label>
           <div className="eater-grid">
@@ -195,10 +215,29 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
           />
         </div>
 
-        <button type="submit" className="btn btn--primary btn--full" disabled={loadingRecipes}>
+        <button type="submit" className="btn btn--primary btn--full" disabled={loadingRecipes || findingDinner}>
           <SparkIcon size={17} />
           <span>{loadingRecipes ? 'Szukam przepisów (do 60 s)…' : 'Zaproponuj przepisy'}</span>
         </button>
+        <button
+          type="button"
+          className="btn btn--secondary btn--full"
+          disabled={loadingRecipes || findingDinner}
+          onClick={planDinner}
+        >
+          Zaplanuj wspólną kolację
+        </button>
+
+        {/* A changed choice of eaters makes the found time outdated. */}
+        {dinner?.eaters === eaters && (
+          <div className={`banner ${dinner.start ? 'banner--info' : 'banner--warn'}`} role="status">
+            <span>
+              {dinner.start
+                ? `Najbliższa pora, gdy wszyscy wybrani są w domu: ${formatDateTimeShort(dinner.start)}`
+                : 'W ciągu 7 dni nie ma wspólnej wolnej godziny między 16:00 a 21:00.'}
+            </span>
+          </div>
+        )}
       </form>
 
       {result && (

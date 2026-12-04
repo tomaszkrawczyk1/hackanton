@@ -292,6 +292,58 @@ func TestWarsawPresenceAcrossMidnightAndDST(t *testing.T) {
 	}
 }
 
+func TestDinnerStartFindsFirstCommonHour(t *testing.T) {
+	at := func(a *app, wall string) int64 {
+		when, err := time.ParseInLocation("2006-01-02 15:04", wall, a.loc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return when.Unix()
+	}
+	type event struct {
+		user       int
+		start, end string
+		hidden     bool
+	}
+	// 2026-03-28 is a Saturday, the clock changes on Sunday.
+	for _, tc := range []struct {
+		name, now string
+		presence  string // of user 1, set today
+		events    []event
+		want      string
+	}{
+		{"wolny dzień", "2026-03-28 12:00", "", nil, "2026-03-28 16:00"},
+		{"nie w przeszłości", "2026-03-28 18:20", "", nil, "2026-03-28 18:20"},
+		{"za późno na dziś", "2026-03-28 20:01", "", nil, "2026-03-29 16:00"},
+		{"luka krótsza niż godzina", "2026-03-28 12:00", "", []event{
+			{1, "2026-03-28 10:00", "2026-03-28 17:00", false}, {2, "2026-03-28 17:59", "2026-03-28 19:00", false}}, "2026-03-28 19:00"},
+		{"luka równa godzinie", "2026-03-28 12:00", "", []event{
+			{1, "2026-03-28 10:00", "2026-03-28 17:00", false}, {2, "2026-03-28 18:00", "2026-03-28 22:00", false}}, "2026-03-28 17:00"},
+		{"ukryte i cudze wpisy", "2026-03-28 12:00", "", []event{
+			{1, "2026-03-28 15:00", "2026-03-28 22:00", true}, {3, "2026-03-28 15:00", "2026-03-28 22:00", false}}, "2026-03-28 16:00"},
+		{"ręcznie poza domem", "2026-03-28 12:00", "away", nil, "2026-03-29 16:00"},
+		{"ręcznie w domu tylko dziś", "2026-03-28 12:00", "home", []event{
+			{1, "2026-03-28 10:00", "2026-03-29 18:00", false}, {2, "2026-03-28 12:00", "2026-03-28 22:00", false}}, "2026-03-29 18:00"},
+		{"brak terminu", "2026-03-28 12:00", "", []event{{2, "2026-03-28 10:00", "2026-04-04 10:00", false}}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := testAPIApp(t, tc.now)
+			execTestSQL(t, a, "UPDATE users SET presence=?,presence_at=? WHERE id=1", tc.presence, a.now().Unix())
+			for _, e := range tc.events {
+				execTestSQL(t, a, "INSERT INTO events(user_id,title,start,end,hidden) VALUES(?,'x',?,?,?)", e.user, at(a, e.start), at(a, e.end), e.hidden)
+			}
+			want := int64(0)
+			if tc.want != "" {
+				want = at(a, tc.want)
+			}
+			w := apiRequest(a, "POST", "/api/dinner", `{"eaters":[1,2]}`, 1)
+			if w.Code != 200 || strings.TrimSpace(w.Body.String()) != fmt.Sprintf(`{"start":%d}`, want) {
+				t.Fatalf("%d %s, oczekiwano %d", w.Code, w.Body, want)
+			}
+		})
+	}
+}
+
 func TestJoinRotatesExistingSession(t *testing.T) {
 	a := testAPIApp(t, "2026-03-26 12:00")
 	execTestSQL(t, a, "INSERT INTO settings VALUES('invite','sample')")

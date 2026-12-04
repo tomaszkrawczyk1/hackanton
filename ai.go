@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -24,6 +25,26 @@ var categoryIngredients = map[string]string{"nabial": "mleko", "uht": "mleko", "
 
 var processed = map[string]bool{"wedliny": true, "pieczywo": true, "sosy": true, "slodycze": true, "gotowe": true, "mrozonki": true, "inne": true, "suche": true, "napoje": true}
 
+// eaters returns the chosen household members.
+func (a *app) eaters(ids []int64) ([]map[string]any, error) {
+	selected := make(map[int64]bool)
+	for _, id := range ids {
+		selected[id] = true
+	}
+	if len(selected) == 0 {
+		return nil, bad("Zaznacz, kto je.")
+	}
+	users, err := a.rows("SELECT id,diet,allergens FROM users")
+	if err != nil {
+		return nil, err
+	}
+	users = slices.DeleteFunc(users, func(x map[string]any) bool { return !selected[x["id"].(int64)] })
+	if len(users) != len(selected) {
+		return nil, bad("Wybrano nieznanego domownika.")
+	}
+	return users, nil
+}
+
 func (a *app) recipes(w http.ResponseWriter, r *http.Request, u *user) (any, error) {
 	var in struct {
 		Eaters []int64
@@ -32,24 +53,12 @@ func (a *app) recipes(w http.ResponseWriter, r *http.Request, u *user) (any, err
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	users, err := a.rows("SELECT id,diet,allergens FROM users")
+	eaters, err := a.eaters(in.Eaters)
 	if err != nil {
 		return nil, err
 	}
 	avoid, diets, seen := []string{}, []string{}, map[string]bool{}
-	selected := make(map[int64]bool)
-	for _, id := range in.Eaters {
-		selected[id] = true
-	}
-	if len(selected) == 0 {
-		return nil, bad("Zaznacz, kto je.")
-	}
-	n := 0
-	for _, x := range users {
-		if !selected[x["id"].(int64)] {
-			continue
-		}
-		n++
+	for _, x := range eaters {
 		if d := textValue(x["diet"]); d != "" {
 			diets = append(diets, d)
 		}
@@ -59,9 +68,6 @@ func (a *app) recipes(w http.ResponseWriter, r *http.Request, u *user) (any, err
 				avoid = append(avoid, al)
 			}
 		}
-	}
-	if n != len(selected) {
-		return nil, bad("Wybrano nieznanego domownika.")
 	}
 	ps, err := a.products()
 	if err != nil {
@@ -83,7 +89,7 @@ func (a *app) recipes(w http.ResponseWriter, r *http.Request, u *user) (any, err
 		return nil, bad("W lodówce nie ma nic, z czego można teraz gotować. Dodaj paragon albo produkt.")
 	}
 	ctx := fmt.Sprintf("Dziś: %s\nPorcje: %d\nDieta: %s\nAlergeny, których nie wolno użyć: %s\nUrządzenia: %s\nŻyczenie: %s\nProdukty:\n%s",
-		today, n, strings.Join(diets, "; "), strings.Join(avoid, ", "), strings.Join(list(a.setting("equipment")), ", "), clip(in.Wish, 300), strings.Join(lines, "\n"))
+		today, len(eaters), strings.Join(diets, "; "), strings.Join(avoid, ", "), strings.Join(list(a.setting("equipment")), ", "), clip(in.Wish, 300), strings.Join(lines, "\n"))
 	var out struct {
 		Recipes []struct {
 			recipe

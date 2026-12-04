@@ -44,6 +44,7 @@ Alergeny: `gluten, mleko, jaja, orzechy, orzeszki ziemne, soja, ryby, skorupiaki
 ## Kucharz
 - `POST api/recipes` `{eaters:int[], wish:string}` → `{recipes:[{title,minutes,portions,uses:[{id,name}],missing:string[],steps:string[],note}], rejected:int}`.
   `rejected` = ile przepisów odrzuciła kontrola alergenów. `note` to ostrzeżenie o składzie albo "". Trwa do 60 s.
+- `POST api/dinner` `{eaters:int[]}` → `{start:unix|0}`: najbliższa pora wspólnej kolacji w ciągu 7 dni (16:00–21:00, wszyscy w domu przez co najmniej godzinę); 0 = brak. Liczone bez AI, nic nie zapisuje w kalendarzu.
 - `POST api/meals` `{title, uses:[{id,left_pct}]}`: „ugotowane”; kto wraca później, dostanie powiadomienie o podgrzaniu
 - `DELETE api/meals/{id}`: zjedzone
 - `PATCH api/settings` dowolne z `{equipment:string[], budget:int(grosze)}`
