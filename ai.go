@@ -49,6 +49,7 @@ func (a *app) recipes(w http.ResponseWriter, r *http.Request, u *user) (any, err
 	var in struct {
 		Eaters []int64
 		Wish   string
+		At     int64
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
@@ -73,7 +74,9 @@ func (a *app) recipes(w http.ResponseWriter, r *http.Request, u *user) (any, err
 	if err != nil {
 		return nil, err
 	}
-	today, byID, lines := a.now().In(a.loc).Format(time.DateOnly), map[int64]map[string]any{}, []string{}
+	// For a planned meal, food has to last until that day.
+	day := time.Unix(max(in.At, a.now().Unix()), 0).In(a.loc)
+	today, byID, lines := day.Format(time.DateOnly), map[int64]map[string]any{}, []string{}
 	for _, p := range ps {
 		own, _ := p["owner_id"].(int64)
 		exp, name := textValue(p["effective"]), textValue(p["name"])

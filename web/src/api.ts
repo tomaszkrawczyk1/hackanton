@@ -154,10 +154,10 @@ export const api = {
   deleteProduct: (id: number) =>
     request<{ ok: boolean }>(`api/products/${id}`, { method: 'DELETE' }),
 
-  getRecipes: (eaters: number[], wish: string) =>
+  getRecipes: (eaters: number[], wish: string, at: number) =>
     request<RecipesResult>('api/recipes', {
       method: 'POST',
-      json: { eaters, wish },
+      json: { eaters, wish, at },
       timeoutMs: 75_000,
     }),
 

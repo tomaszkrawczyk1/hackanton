@@ -380,3 +380,15 @@ func TestReceiptKeepsHistoricalDateAndChecksCents(t *testing.T) {
 		t.Fatalf("paragon: %+v %v", got, err)
 	}
 }
+
+func TestRecipesSkipFoodExpiredBeforePlannedMeal(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	a.llm = "" // Reaching the model gives 502.
+	execTestSQL(t, a, "INSERT INTO products(name,category,expiry) VALUES('Jabłko','owoce','2026-03-27')")
+	for days, want := range map[int]int{0: 502, 1: 502, 2: 400} {
+		body := fmt.Sprintf(`{"eaters":[1],"at":%d}`, a.now().AddDate(0, 0, days).Unix())
+		if w := apiRequest(a, "POST", "/api/recipes", body, 1); w.Code != want {
+			t.Fatalf("meal in %d days: %d %s", days, w.Code, w.Body)
+		}
+	}
+}

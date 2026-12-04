@@ -51,14 +51,14 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
     }
   }
 
-  async function proposeRecipes() {
+  async function proposeRecipes(at = 0) {
     if (eaters.length === 0) {
       onToast('Wybierz przynajmniej jedną osobę.', 'error');
       return;
     }
     setLoadingRecipes(true);
     try {
-      const res = await api.getRecipes(eaters, wish.trim());
+      const res = await api.getRecipes(eaters, wish.trim(), at);
       setResult(res);
     } catch (err) {
       onToast(err instanceof ApiError ? err.message : 'Nie udało się wygenerować przepisów.', 'error');
@@ -72,7 +72,7 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
     try {
       const { start } = await api.findDinner(eaters);
       setDinner({ eaters, start });
-      if (start) await proposeRecipes();
+      if (start) await proposeRecipes(start);
     } catch (err) {
       onToast(err instanceof ApiError ? err.message : 'Nie udało się znaleźć terminu.', 'error');
     } finally {
