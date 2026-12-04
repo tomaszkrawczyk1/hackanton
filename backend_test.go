@@ -195,6 +195,9 @@ func TestChatStateAndRecipeValidation(t *testing.T) {
 		if strings.Contains(context, "PrywatnaNazwa") || strings.Contains(context, "Produkt X,") {
 			t.Errorf("niedozwolony kontekst: %s", context)
 		}
+		if !strings.Contains(context, "domowym kucharzem") && !strings.Contains(context, "alergie: mleko") {
+			t.Errorf("chat does not know allergies: %s", context)
+		}
 		answer := `{"reply":"Sprawdzam","actions":[{"type":"cancel","id":1},{"type":"event","title":"Luka","start":"2026-03-29T02:30","end":"2026-03-29T04:30"}]}`
 		if strings.Contains(context, "domowym kucharzem") {
 			answer = `{"recipes":[
