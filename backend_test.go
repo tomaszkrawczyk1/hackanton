@@ -305,6 +305,7 @@ func TestDuplicateReceiptIsRejected(t *testing.T) {
 		{`{"store":"Sklep","date":"2026-03-26","items":[{"name":"Chleb","price":4.99},{"name":"Mleko","price":3.49}]}`, 200},
 		{`{"store":"SKLEP","date":"2026-03-26","items":[{"name":"Chleb żytni","price":4.99},{"name":"Mleko","price":3.49}]}`, 409},
 		{`{"store":"Sklep","date":"2026-03-26","items":[{"name":"Chleb","price":8.48}]}`, 200},
+		{`{"store":"Sklep","date":"2026-03-26","items":[{"name":"Baton","price":8.48}]}`, 200},
 		{`{"store":"Sklep","date":"2026-03-25","items":[{"name":"Chleb","price":4.99},{"name":"Mleko","price":3.49}]}`, 200},
 	} {
 		if w := apiRequest(a, "POST", "/api/receipt", tc.body, 1); w.Code != tc.want {
@@ -312,7 +313,7 @@ func TestDuplicateReceiptIsRejected(t *testing.T) {
 		}
 	}
 	rows, err := a.rows("SELECT id FROM products")
-	if err != nil || len(rows) != 5 {
+	if err != nil || len(rows) != 6 {
 		t.Fatalf("products after a rejected duplicate: %d %v", len(rows), err)
 	}
 }
