@@ -322,6 +322,7 @@ let state: AppState = {
     pieczywo: 2890,
     chemia: 2130,
   },
+  wasted: 4700,
   wifi: { connected: false },
 };
 
@@ -511,6 +512,9 @@ export async function mockRequest<T>(
       }
       if (typeof patch.locked === 'boolean') {
         prod.locked = patch.locked && prod.owner_id !== null ? 1 : 0;
+      }
+      if (patch.status === 'trashed') {
+        state.wasted += Math.round((prod.price * prod.left_pct) / 100);
       }
       if (patch.status === 'used' || patch.status === 'trashed') {
         state.products.splice(idx, 1);

@@ -153,6 +153,26 @@ func TestBudgetUsesWarsawCalendarMonthAndReceipts(t *testing.T) {
 	}
 }
 
+func TestWastedCountsFoodTrashedThisWarsawMonth(t *testing.T) {
+	a := testAPIApp(t, "2026-04-01 00:01")
+	now := a.now().UTC()
+	a.now = func() time.Time { return now }
+	execTestSQL(t, a, `INSERT INTO products(id,name,category,price,left_pct,status,trashed_on) VALUES
+		(1,'wyrzucany teraz','inne',999,50,'active',''),
+		(2,'wyrzucony w marcu','inne',900,100,'trashed','2026-03-31'),
+		(3,'rabat','inne',-500,100,'trashed','2026-04-01'),
+		(4,'płyn','chemia',700,100,'trashed','2026-04-01'),
+		(5,'jednak zużyty','inne',800,100,'used','2026-04-01')`)
+	for _, id := range []int{1, 2} {
+		if w := apiRequest(a, "PATCH", fmt.Sprintf("/api/products/%d", id), `{"status":"trashed"}`, 1); w.Code != 200 {
+			t.Fatal(w.Body)
+		}
+	}
+	if sum, err := a.wasted(); err != nil || sum != 499 {
+		t.Fatalf("wyrzucone: %d %v", sum, err)
+	}
+}
+
 func TestDemoRemovalIsAtomicAndUnlocksRealProducts(t *testing.T) {
 	a := testAPIApp(t, "2026-03-26 12:00")
 	execTestSQL(t, a, "INSERT INTO receipts(id,date,demo) VALUES(1,'2026-03-25',1)")

@@ -26,6 +26,7 @@ Wartości logiczne w `state` to 0/1. Każda zmiana zwraca `{"ok":true}`, chyba �
   meals: [{id,title,created,by_id}], shopping: [{id,name,price,reason,done}],
   notifs: [{id,title,body,created,read}],
   equipment: string[], budget: int, spent: int, spent_by_category: {kategoria:int},
+  wasted: int,   // jedzenie wyrzucone w tym miesiącu: suma cena * left_pct / 100, bez chemii
   wifi: {connected:false} }
 ```
 Kategorie: `nabial uht sery jajka mieso ryby wedliny warzywa owoce pieczywo mrozonki suche napoje sosy slodycze gotowe chemia inne`.

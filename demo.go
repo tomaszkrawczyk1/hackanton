@@ -66,6 +66,7 @@ func (a *app) loadDemo(w http.ResponseWriter, r *http.Request, u *user) (any, er
 		ins("INSERT INTO products(name,qty,category,price,receipt_id,expiry,estimated,opened,left_pct,owner_id,locked,demo) VALUES(?,?,?,?,?,?,1,?,?,?,?,1)",
 			p.name, p.qty, p.cat, p.price, rec, exp, p.opened, p.left, p.owner, p.locked)
 	}
+	ins("INSERT INTO products(name,category,price,receipt_id,status,trashed_on,demo) VALUES('Filet z łososia','ryby',3299,?,'trashed',?,1)", rec, day(0))
 	for i := range 5 {
 		ins("INSERT INTO events(user_id,title,start,end,demo) VALUES(?,'Zajęcia',?,?,1)", ola, at(i, 9), at(i, 15))
 		ins("INSERT INTO events(user_id,title,start,end,demo) VALUES(?,'Praca',?,?,1)", kuba, at(i, 12), at(i, 20))

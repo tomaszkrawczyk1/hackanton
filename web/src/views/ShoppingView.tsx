@@ -208,6 +208,12 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ state, onRefresh, on
           </>
         )}
 
+        {state.wasted > 0 && (
+          <p className="budget-note">
+            W tym miesiącu wyrzuciliście jedzenie za {formatPLN(state.wasted)}
+          </p>
+        )}
+
         {categoryRows.length > 0 && (
           <div className="cat-bars">
             {categoryRows.map((row) => (

@@ -52,6 +52,7 @@ func openDB(path string) (*sql.DB, error) {
 	for _, col := range []struct{ table, name, definition string }{
 		{"users", "ics_revision", "INTEGER NOT NULL DEFAULT 0"},
 		{"events", "recurrence_start", "INTEGER"},
+		{"products", "trashed_on", "TEXT NOT NULL DEFAULT ''"},
 	} {
 		var exists int
 		err = tx.QueryRow("SELECT count(*) FROM pragma_table_info(?) WHERE name=?", col.table, col.name).Scan(&exists)

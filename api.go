@@ -69,12 +69,26 @@ func (a *app) products() ([]map[string]any, error) {
 	return ps, err
 }
 
-func (a *app) spending() (int64, map[string]int64, error) {
-	by, total := map[string]int64{}, int64(0)
+// monthRange returns the first day of this month and of the next one.
+func (a *app) monthRange() (string, string) {
 	now := a.now().In(a.loc)
 	first := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, a.loc)
-	rows, err := a.db.Query("SELECT p.category,sum(p.price) FROM products p JOIN receipts r ON r.id=p.receipt_id WHERE r.date>=? AND r.date<? GROUP BY 1",
-		first.Format(time.DateOnly), first.AddDate(0, 1, 0).Format(time.DateOnly))
+	return first.Format(time.DateOnly), first.AddDate(0, 1, 0).Format(time.DateOnly)
+}
+
+// wasted returns the value of food thrown away this month.
+func (a *app) wasted() (int64, error) {
+	first, next := a.monthRange()
+	var sum int64
+	err := a.db.QueryRow(`SELECT coalesce(sum(price*left_pct),0)/100 FROM products
+		WHERE status='trashed' AND category<>'chemia' AND price>0 AND trashed_on>=? AND trashed_on<?`, first, next).Scan(&sum)
+	return sum, err
+}
+
+func (a *app) spending() (int64, map[string]int64, error) {
+	by, total := map[string]int64{}, int64(0)
+	first, next := a.monthRange()
+	rows, err := a.db.Query("SELECT p.category,sum(p.price) FROM products p JOIN receipts r ON r.id=p.receipt_id WHERE r.date>=? AND r.date<? GROUP BY 1", first, next)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -128,6 +142,9 @@ func (a *app) state(w http.ResponseWriter, r *http.Request, u *user) (any, error
 		return nil, err
 	}
 	if out["spent"], out["spent_by_category"], err = a.spending(); err != nil {
+		return nil, err
+	}
+	if out["wasted"], err = a.wasted(); err != nil {
 		return nil, err
 	}
 	for k, q := range map[string]string{
@@ -443,6 +460,10 @@ func (a *app) patchProduct(w http.ResponseWriter, r *http.Request, u *user) (any
 					return nil, bad("Nieprawidłowy status.")
 				}
 				p.status, explicitStatus = v, true
+				if v == "trashed" {
+					set = append(set, "trashed_on=CASE WHEN status='trashed' THEN trashed_on ELSE ? END")
+					args = append(args, a.now().In(a.loc).Format(time.DateOnly))
+				}
 			}
 		case "left_pct":
 			if isNull || json.Unmarshal(raw, &p.left) != nil || p.left < 0 || p.left > 100 {

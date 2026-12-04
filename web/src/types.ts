@@ -105,6 +105,7 @@ export interface AppState {
   budget: number; // grosze
   spent: number; // grosze
   spent_by_category: Record<string, number>;
+  wasted: number; // grosze
   wifi: { connected: boolean };
 }
 
