@@ -238,7 +238,7 @@ export const App: React.FC = () => {
             <ShoppingView state={state} onRefresh={refreshState} onToast={showToast} />
           )}
           <div hidden={tab !== 'chat'}>
-            <ChatView onRefresh={refreshState} onToast={showToast} />
+            <ChatView active={tab === 'chat'} onRefresh={refreshState} onToast={showToast} />
           </div>
         </div>
       </main>

@@ -4,6 +4,7 @@ import type { ChatAction, ChatMessage } from '../types';
 import { CheckIcon } from '../components/Icons';
 
 interface ChatViewProps {
+  active: boolean;
   onRefresh: () => Promise<void>;
   onToast: (msg: string, tone?: 'info' | 'error') => void;
 }
@@ -14,7 +15,7 @@ const EXAMPLES = [
   'Co kończy się dziś w lodówce?',
 ];
 
-export const ChatView: React.FC<ChatViewProps> = ({ onRefresh, onToast }) => {
+export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -23,7 +24,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ onRefresh, onToast }) => {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, sending]);
+  }, [messages.length, sending, active]);
 
   async function sendText(text: string) {
     const clean = text.trim();
