@@ -347,6 +347,18 @@ func (a *app) saveReceipt(w http.ResponseWriter, r *http.Request, u *user) (any,
 			return nil, err
 		}
 	}
+	// Same store, day, number of items and total means the same receipt.
+	var duplicate bool
+	err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM receipts r JOIN products p ON p.receipt_id=r.id
+		WHERE r.id<>? AND r.date=? AND r.store=? COLLATE NOCASE GROUP BY r.id
+		HAVING (count(*),sum(p.price))=(SELECT count(*),sum(price) FROM products WHERE receipt_id=?))`,
+		id, in.Date, clip(in.Store, 80), id).Scan(&duplicate)
+	if err != nil {
+		return nil, err
+	}
+	if duplicate {
+		return nil, userErr{409, "Ten paragon jest już zapisany."}
+	}
 	return nil, tx.Commit()
 }
 

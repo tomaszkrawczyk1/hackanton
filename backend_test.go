@@ -296,6 +296,27 @@ func TestReceiptKeepsHistoricalDateAndChecksCents(t *testing.T) {
 	}
 }
 
+func TestDuplicateReceiptIsRejected(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	for _, tc := range []struct {
+		body string
+		want int
+	}{
+		{`{"store":"Sklep","date":"2026-03-26","items":[{"name":"Chleb","price":4.99},{"name":"Mleko","price":3.49}]}`, 200},
+		{`{"store":"SKLEP","date":"2026-03-26","items":[{"name":"Chleb żytni","price":4.99},{"name":"Mleko","price":3.49}]}`, 409},
+		{`{"store":"Sklep","date":"2026-03-26","items":[{"name":"Chleb","price":8.48}]}`, 200},
+		{`{"store":"Sklep","date":"2026-03-25","items":[{"name":"Chleb","price":4.99},{"name":"Mleko","price":3.49}]}`, 200},
+	} {
+		if w := apiRequest(a, "POST", "/api/receipt", tc.body, 1); w.Code != tc.want {
+			t.Fatalf("%s: %d %s", tc.body, w.Code, w.Body)
+		}
+	}
+	rows, err := a.rows("SELECT id FROM products")
+	if err != nil || len(rows) != 5 {
+		t.Fatalf("products after a rejected duplicate: %d %v", len(rows), err)
+	}
+}
+
 func TestLoginLimitCountsOnlyFailures(t *testing.T) {
 	a := testAPIApp(t, "2026-03-26 12:00")
 	execTestSQL(t, a, "INSERT INTO settings VALUES('invite','sample')")
