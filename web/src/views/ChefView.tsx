@@ -25,6 +25,7 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
   const [savingEq, setSavingEq] = useState(false);
   const [cookingRecipe, setCookingRecipe] = useState<Recipe | null>(null);
   const [eatingId, setEatingId] = useState<number | null>(null);
+  const [listedRecipes, setListedRecipes] = useState<Recipe[]>([]);
 
   const usersById = useMemo(() => new Map(state.users.map((u) => [u.id, u])), [state.users]);
   const productsById = useMemo(() => new Map(state.products.map((p) => [p.id, p])), [state.products]);
@@ -62,6 +63,18 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
       onToast(err instanceof ApiError ? err.message : 'Nie udało się wygenerować przepisów.', 'error');
     } finally {
       setLoadingRecipes(false);
+    }
+  }
+
+  async function addMissing(recipe: Recipe) {
+    // Marked before the request, so a double tap cannot add the items twice.
+    setListedRecipes((prev) => [...prev, recipe]);
+    try {
+      await api.addShopping(recipe.missing.map((name) => ({ name, price: 0, reason: recipe.title })));
+      await onRefresh();
+    } catch (err) {
+      setListedRecipes((prev) => prev.filter((r) => r !== recipe));
+      onToast(err instanceof ApiError ? err.message : 'Nie udało się dodać składników.', 'error');
     }
   }
 
@@ -248,6 +261,14 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
                           {m}
                         </span>
                       ))}
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--sm"
+                        disabled={listedRecipes.includes(rec)}
+                        onClick={() => addMissing(rec)}
+                      >
+                        {listedRecipes.includes(rec) ? 'Na liście zakupów' : 'Dodaj do zakupów'}
+                      </button>
                     </div>
                   )}
 
