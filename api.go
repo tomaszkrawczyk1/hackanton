@@ -680,6 +680,28 @@ func (a *app) patchShopping(w http.ResponseWriter, r *http.Request, u *user) (an
 	return nil, err
 }
 
+// shoppingToFridge turns a bought item into a product. Deleting the item first makes a repeated request fail.
+func (a *app) shoppingToFridge(w http.ResponseWriter, r *http.Request, u *user) (any, error) {
+	tx, err := a.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var name string
+	var price int64
+	err = tx.QueryRow("DELETE FROM shopping WHERE id=? AND done=1 RETURNING name,price", pathID(r)).Scan(&name, &price)
+	if err == sql.ErrNoRows {
+		return nil, userErr{404, "Tej pozycji nie ma już wśród kupionych."}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := a.insertProduct(tx, productIn{Name: name, Price: float64(price) / 100}, nil, a.now().In(a.loc)); err != nil {
+		return nil, err
+	}
+	return nil, tx.Commit()
+}
+
 func (a *app) addPush(w http.ResponseWriter, r *http.Request, u *user) (any, error) {
 	var in struct {
 		Endpoint string `json:"endpoint"`

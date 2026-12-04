@@ -199,6 +199,9 @@ export const api = {
   deleteShopping: (id: number) =>
     request<{ ok: boolean }>(`api/shopping/${id}`, { method: 'DELETE' }),
 
+  shoppingToFridge: (id: number) =>
+    request<{ ok: boolean }>(`api/shopping/${id}/fridge`, { method: 'POST', json: {} }),
+
   savePush: (sub: PushSubscriptionJSON) =>
     request<{ ok: boolean }>('api/push', { method: 'POST', json: sub }),
 

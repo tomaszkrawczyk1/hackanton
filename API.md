@@ -58,6 +58,7 @@ Alergeny: `gluten, mleko, jaja, orzechy, orzeszki ziemne, soja, ryby, skorupiaki
 ## Zakupy
 - `POST api/shopping/suggest` → `{items:[{name,price(grosze),reason}], left:int}`: mieści się w pozostałym budżecie, jeszcze nie zapisane
 - `POST api/shopping` `{items:[{name,price,reason}]}`, `PATCH api/shopping/{id}` `{done:bool}`, `DELETE api/shopping/{id}`
+- `POST api/shopping/{id}/fridge`: przenosi odhaczoną pozycję do produktów (serwer przewidzi kategorię i datę). 404, gdy już jej nie ma albo nie jest odhaczona. Nie wlicza się do `spent`.
 
 ## Inne
 - `POST api/push` subskrypcja z `PushSubscription.toJSON()`; payload powiadomienia: `{"title","body"}`

@@ -683,6 +683,12 @@ export async function mockRequest<T>(
       state.shopping = state.shopping.filter((s) => s.id !== id);
       return { ok: true } as T;
     }
+    if (method === 'POST') {
+      const it = state.shopping.find((s) => s.id === id && s.done);
+      if (!it) throw new ApiError(404, 'Tej pozycji nie ma już wśród kupionych.');
+      state.shopping = state.shopping.filter((s) => s !== it);
+      return mockRequest<T>('api/products', { method: 'POST', json: { name: it.name } });
+    }
   }
 
   if (path === 'api/notifs/read' && method === 'POST') {

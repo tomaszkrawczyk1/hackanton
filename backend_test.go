@@ -173,6 +173,22 @@ func TestWastedCountsFoodTrashedThisWarsawMonth(t *testing.T) {
 	}
 }
 
+func TestShoppingToFridgeMovesBoughtItemOnce(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	execTestSQL(t, a, `INSERT INTO shopping(id,name,price,done) VALUES
+		(1,'Jogurt',399,1),(2,'Masło',749,0),(3,'Za drogie',1000000000,1)`)
+	for _, tc := range []struct{ id, want int }{{1, 200}, {1, 404}, {2, 404}, {3, 400}} {
+		if w := apiRequest(a, "POST", fmt.Sprintf("/api/shopping/%d/fridge", tc.id), "", 1); w.Code != tc.want {
+			t.Errorf("%d: %d %s", tc.id, w.Code, w.Body)
+		}
+	}
+	rows, err := a.rows("SELECT name,category,price,expiry,(SELECT group_concat(id) FROM shopping) listed FROM products")
+	if err != nil || len(rows) != 1 || rows[0]["name"] != "Jogurt" || rows[0]["category"] != "nabial" || rows[0]["price"] != int64(399) ||
+		rows[0]["expiry"] != "2026-04-05" || rows[0]["listed"] != "2,3" {
+		t.Fatalf("produkty: %v %v", rows, err)
+	}
+}
+
 func TestDemoRemovalIsAtomicAndUnlocksRealProducts(t *testing.T) {
 	a := testAPIApp(t, "2026-03-26 12:00")
 	execTestSQL(t, a, "INSERT INTO receipts(id,date,demo) VALUES(1,'2026-03-25',1)")

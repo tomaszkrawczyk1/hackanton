@@ -315,6 +315,7 @@ func (a *app) routes() http.Handler {
 	on("POST /api/shopping", a.addShopping)
 	on("PATCH /api/shopping/{id}", a.patchShopping)
 	on("DELETE /api/shopping/{id}", a.del("shopping"))
+	on("POST /api/shopping/{id}/fridge", a.shoppingToFridge)
 	on("POST /api/push", a.addPush)
 	on("POST /api/notifs/read", a.readNotifs)
 	on("POST /api/demo", a.loadDemo)

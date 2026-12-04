@@ -83,25 +83,13 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ state, onRefresh, on
     }
   }
 
-  async function toggleDone(id: number, done: boolean) {
+  async function changeItem(id: number, request: Promise<unknown>) {
     setBusyId(id);
     try {
-      await api.patchShopping(id, done);
+      await request;
       await onRefresh();
     } catch (err) {
       onToast(err instanceof ApiError ? err.message : 'Nie udało się zaktualizować listy.', 'error');
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function removeItem(id: number) {
-    setBusyId(id);
-    try {
-      await api.deleteShopping(id);
-      await onRefresh();
-    } catch (err) {
-      onToast(err instanceof ApiError ? err.message : 'Nie udało się usunąć pozycji.', 'error');
     } finally {
       setBusyId(null);
     }
@@ -327,7 +315,7 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ state, onRefresh, on
                     type="checkbox"
                     checked={Boolean(item.done)}
                     disabled={busyId === item.id}
-                    onChange={(e) => toggleDone(item.id, e.target.checked)}
+                    onChange={(e) => changeItem(item.id, api.patchShopping(item.id, e.target.checked))}
                   />
                   <span className="list-row-main">
                     <span className="list-row-title">{item.name}</span>
@@ -340,11 +328,21 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ state, onRefresh, on
                     )}
                   </span>
                 </label>
+                {item.done === 1 && (
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    disabled={busyId === item.id}
+                    onClick={() => changeItem(item.id, api.shoppingToFridge(item.id))}
+                  >
+                    Do lodówki
+                  </button>
+                )}
                 <button
                   type="button"
                   className="icon-btn icon-btn--muted"
                   disabled={busyId === item.id}
-                  onClick={() => removeItem(item.id)}
+                  onClick={() => changeItem(item.id, api.deleteShopping(item.id))}
                   aria-label={`Usuń ${item.name}`}
                 >
                   <TrashIcon size={15} />
