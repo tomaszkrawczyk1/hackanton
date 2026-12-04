@@ -40,6 +40,7 @@ export const App: React.FC = () => {
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'error' } | null>(null);
   const toastTimer = useRef<number | null>(null);
   const latestRefresh = useRef(0);
+  const finishedRefresh = useRef(0);
 
   const showToast = useCallback((msg: string, tone: 'info' | 'error' = 'info') => {
     setToast({ msg, tone });
@@ -64,7 +65,10 @@ export const App: React.FC = () => {
         setLoadError(err instanceof ApiError ? err.message : 'Nie udało się pobrać danych.');
       }
     } finally {
-      if (current === latestRefresh.current) setLoading(false);
+      if (current === latestRefresh.current) {
+        finishedRefresh.current = current;
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -77,7 +81,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!live) return;
     const refreshVisible = () => {
-      if (!document.hidden) refreshState();
+      const idle = finishedRefresh.current === latestRefresh.current;
+      if (idle && !document.hidden) refreshState();
     };
     const id = window.setInterval(refreshVisible, 5000);
     document.addEventListener('visibilitychange', refreshVisible);
