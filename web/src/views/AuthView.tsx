@@ -1,0 +1,140 @@
+import React, { useState } from 'react';
+import { api, ApiError } from '../api';
+import { FridgeIcon } from '../components/Icons';
+
+interface AuthViewProps {
+  onSuccess: () => Promise<void>;
+}
+
+export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
+  const [mode, setMode] = useState<'login' | 'join'>('login');
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    if (mode === 'join' && password.length < 8) {
+      setError('Hasło musi mieć co najmniej 8 znaków.');
+      return;
+    }
+    setBusy(true);
+    try {
+      if (mode === 'login') {
+        await api.login(name.trim(), password);
+      } else {
+        await api.join(name.trim(), password, code.trim());
+      }
+      await onSuccess();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Nie udało się zalogować.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="auth-shell">
+      <div className="auth-panel">
+        <div className="auth-brand">
+          <div className="brand-mark">
+            <FridgeIcon size={24} />
+          </div>
+          <div>
+            <h1 className="auth-title">Domownik</h1>
+            <p className="auth-sub">Wspólna lodówka, gotowanie i plan domu</p>
+          </div>
+        </div>
+
+        <div className="segmented" role="tablist" aria-label="Logowanie lub dołączenie">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            className={`seg-btn${mode === 'login' ? ' seg-btn--active' : ''}`}
+            onClick={() => {
+              setMode('login');
+              setError('');
+            }}
+          >
+            Zaloguj się
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'join'}
+            className={`seg-btn${mode === 'join' ? ' seg-btn--active' : ''}`}
+            onClick={() => {
+              setMode('join');
+              setError('');
+            }}
+          >
+            Dołącz kodem domu
+          </button>
+        </div>
+
+        {error && (
+          <div className="banner banner--danger" role="alert">
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form className="stack-form" onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label htmlFor="auth-name">Imię</label>
+            <input
+              id="auth-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="username"
+              autoCorrect="off"
+              placeholder="np. Tomek"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="auth-pass">Hasło</label>
+            <input
+              id="auth-pass"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              placeholder={mode === 'join' ? 'Minimum 8 znaków' : 'Twoje hasło'}
+              required
+            />
+          </div>
+
+          {mode === 'join' && (
+            <div className="form-group">
+              <label htmlFor="auth-code">Kod domu</label>
+              <input
+                id="auth-code"
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                autoCapitalize="none"
+                autoCorrect="off"
+                placeholder="Kod od domownika"
+                required
+              />
+            </div>
+          )}
+
+          <button type="submit" className="btn btn--primary btn--full btn--lg" disabled={busy}>
+            {busy
+              ? 'Sprawdzanie…'
+              : mode === 'login'
+                ? 'Wejdź do domu'
+                : 'Utwórz konto i dołącz'}
+          </button>
+        </form>
+      </div>
+    </main>
+  );
+};

@@ -1,0 +1,261 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError } from './api';
+import { storageGet, storageSet } from './constants';
+import { userInitial } from './format';
+import type { AppState, TabId } from './types';
+import { BellIcon, ChatIcon, ChefIcon, FridgeIcon, HomeIcon, ShoppingIcon } from './components/Icons';
+import { NotifsSheet } from './components/NotifsSheet';
+import { ProfileSheet } from './components/ProfileSheet';
+import { AuthView } from './views/AuthView';
+import { ChatView } from './views/ChatView';
+import { ChefView } from './views/ChefView';
+import { FridgeView } from './views/FridgeView';
+import { HomeView } from './views/HomeView';
+import { ShoppingView } from './views/ShoppingView';
+
+const TABS: { id: TabId; label: string; icon: React.FC<{ size?: number }> }[] = [
+  { id: 'fridge', label: 'Lodówka', icon: FridgeIcon },
+  { id: 'chef', label: 'Kucharz', icon: ChefIcon },
+  { id: 'home', label: 'Dom', icon: HomeIcon },
+  { id: 'shopping', label: 'Zakupy', icon: ShoppingIcon },
+  { id: 'chat', label: 'Czat', icon: ChatIcon },
+];
+
+function initialTab(): TabId {
+  const saved = storageGet('tab');
+  if (saved === 'fridge' || saved === 'chef' || saved === 'home' || saved === 'shopping' || saved === 'chat') {
+    return saved;
+  }
+  return 'fridge';
+}
+
+export const App: React.FC = () => {
+  const [state, setState] = useState<AppState | null>(null);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [tab, setTab] = useState<TabId>(initialTab);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [notifsOpen, setNotifsOpen] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'error' } | null>(null);
+  const toastTimer = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string, tone: 'info' | 'error' = 'info') => {
+    setToast({ msg, tone });
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3600);
+  }, []);
+
+  const refreshState = useCallback(async () => {
+    try {
+      const next = await api.getState();
+      setState(next);
+      setAuthRequired(false);
+      setLoadError('');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthRequired(true);
+        setState(null);
+      } else {
+        setLoadError(err instanceof ApiError ? err.message : 'Nie udało się pobrać danych.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshState();
+  }, [refreshState]);
+
+  useEffect(() => {
+    storageSet('tab', tab);
+  }, [tab]);
+
+  async function handleLogout() {
+    try {
+      await api.logout();
+    } catch {
+      // ignore
+    }
+    setProfileOpen(false);
+    setState(null);
+    setAuthRequired(true);
+  }
+
+  if (loading) {
+    return (
+      <div className="boot-screen">
+        <div className="spinner" aria-hidden="true" />
+        <p className="hint-text">Otwieram lodówkę…</p>
+      </div>
+    );
+  }
+
+  if (authRequired) {
+    return <AuthView onSuccess={refreshState} />;
+  }
+
+  if (!state) {
+    return (
+      <div className="boot-screen">
+        <p className="empty-title">Nie udało się załadować aplikacji</p>
+        <p className="hint-text">{loadError || 'Sprawdź połączenie i spróbuj ponownie.'}</p>
+        <button type="button" className="btn btn--primary" onClick={refreshState}>
+          Spróbuj ponownie
+        </button>
+      </div>
+    );
+  }
+
+  const unreadNotifs = state.notifs.filter((n) => n.read === 0).length;
+  const homeCount = state.users.filter((u) => u.status === 'home').length;
+
+  return (
+    <div className="app-shell">
+      {/* Desktop sidebar rail */}
+      <aside className="side-rail" aria-label="Nawigacja główna">
+        <div className="rail-brand">
+          <div className="brand-mark brand-mark--sm">
+            <FridgeIcon size={20} />
+          </div>
+          <div>
+            <div className="rail-title">Domownik</div>
+            <div className="rail-sub">W domu: {homeCount}/{state.users.length}</div>
+          </div>
+        </div>
+
+        <nav className="rail-nav">
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={`rail-item${active ? ' rail-item--active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setTab(t.id)}
+              >
+                <Icon size={20} />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="rail-footer">
+          <button
+            type="button"
+            className="rail-action"
+            onClick={() => setNotifsOpen(true)}
+          >
+            <BellIcon size={19} />
+            <span>Powiadomienia</span>
+            {unreadNotifs > 0 && <span className="badge">{unreadNotifs}</span>}
+          </button>
+
+          <button
+            type="button"
+            className="rail-profile"
+            onClick={() => setProfileOpen(true)}
+          >
+            <span className="mini-magnet" style={{ backgroundColor: state.me.color }}>
+              {userInitial(state.me.name)}
+            </span>
+            <span className="rail-profile-name">{state.me.name}</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile top bar */}
+      <header className="top-bar">
+        <div className="top-bar-brand">
+          <span className="top-bar-title">Domownik</span>
+          <span className="top-bar-pill">W domu {homeCount}/{state.users.length}</span>
+        </div>
+        <div className="top-bar-actions">
+          <button
+            type="button"
+            className="icon-btn notif-btn"
+            onClick={() => setNotifsOpen(true)}
+            aria-label="Powiadomienia"
+          >
+            <BellIcon size={20} />
+            {unreadNotifs > 0 && <span className="notif-dot">{unreadNotifs}</span>}
+          </button>
+          <button
+            type="button"
+            className="avatar-btn"
+            style={{ backgroundColor: state.me.color }}
+            onClick={() => setProfileOpen(true)}
+            aria-label="Profil i ustawienia"
+          >
+            {userInitial(state.me.name)}
+          </button>
+        </div>
+      </header>
+
+      {/* Main scrollable content */}
+      <main className="main-scroll">
+        <div className="main-inner">
+          {tab === 'fridge' && (
+            <FridgeView state={state} onRefresh={refreshState} onToast={showToast} />
+          )}
+          {tab === 'chef' && (
+            <ChefView state={state} onRefresh={refreshState} onToast={showToast} />
+          )}
+          {tab === 'home' && (
+            <HomeView state={state} onRefresh={refreshState} onToast={showToast} />
+          )}
+          {tab === 'shopping' && (
+            <ShoppingView state={state} onRefresh={refreshState} onToast={showToast} />
+          )}
+          {tab === 'chat' && <ChatView onRefresh={refreshState} onToast={showToast} />}
+        </div>
+      </main>
+
+      {/* Mobile bottom tab bar */}
+      <nav className="bottom-nav" aria-label="Zakładki aplikacji">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              className={`bottom-tab${active ? ' bottom-tab--active' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => setTab(t.id)}
+            >
+              <Icon size={21} />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <ProfileSheet
+        open={profileOpen}
+        state={state}
+        onClose={() => setProfileOpen(false)}
+        onRefresh={refreshState}
+        onLogout={handleLogout}
+        onToast={showToast}
+      />
+
+      <NotifsSheet
+        open={notifsOpen}
+        notifs={state.notifs}
+        onClose={() => setNotifsOpen(false)}
+        onRefresh={refreshState}
+      />
+
+      {toast && (
+        <div className={`toast toast--${toast.tone}`} role="status" aria-live="polite">
+          {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+};

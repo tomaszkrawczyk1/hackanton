@@ -1,0 +1,14 @@
+[Unit]
+Description=Domownik public LLM proxy
+After=network.target
+
+[Service]
+WorkingDirectory=%h/llm-public
+ExecStart=%h/llm-public/llm-public
+Restart=always
+RestartSec=2
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
