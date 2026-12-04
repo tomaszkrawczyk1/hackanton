@@ -1,18 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import { FridgeIcon } from '../components/Icons';
+import { clearInviteCode, readInviteCode } from '../invite';
 
 interface AuthViewProps {
   onSuccess: () => Promise<void>;
 }
 
 export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
-  const [mode, setMode] = useState<'login' | 'join'>('login');
+  const [code, setCode] = useState(readInviteCode);
+  const [mode, setMode] = useState<'login' | 'join'>(code ? 'join' : 'login');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(clearInviteCode, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

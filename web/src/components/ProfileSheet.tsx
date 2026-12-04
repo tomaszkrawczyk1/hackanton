@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { ALLERGENS } from '../constants';
 import { formatDateTimeShort, urlBase64ToUint8Array, userInitial } from '../format';
+import { inviteLink } from '../invite';
 import type { AppState } from '../types';
 import { Sheet } from './Sheet';
 
@@ -300,13 +301,22 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
             <div className="copy-label">Kod zaproszenia do domu</div>
             <div className="copy-code">{state.invite}</div>
           </div>
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            onClick={() => copyText(state.invite, 'kod domu')}
-          >
-            Kopiuj kod
-          </button>
+          <div className="inline-actions">
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={() => copyText(state.invite, 'kod domu')}
+            >
+              Kopiuj kod
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={() => copyText(inviteLink(state.invite), 'link z zaproszeniem')}
+            >
+              Kopiuj link
+            </button>
+          </div>
         </div>
       </div>
 

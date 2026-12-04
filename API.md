@@ -10,6 +10,7 @@ Wartości logiczne w `state` to 0/1. Każda zmiana zwraca `{"ok":true}`, chyba �
 
 ## Konto
 - `POST api/join` `{name,password,code}`: nowe konto, `code` = kod domu, hasło min. 8 znaków
+  Link z zaproszeniem to adres aplikacji z `#code=<kod domu>`: otwiera formularz dołączania z wpisanym kodem.
 - `POST api/login` `{name,password}`
 - `POST api/logout`
 - `PATCH api/me` dowolne z: `{diet:string, allergens:string[], ics_url:string, presence:""|"home"|"away"}` (`""` = według kalendarza)
