@@ -202,13 +202,13 @@ func (a *app) chat(w http.ResponseWriter, r *http.Request, u *user) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	users, err := a.rows("SELECT name,diet,allergens FROM users")
+	users, err := a.rows("SELECT diet,allergens FROM users")
 	if err != nil {
 		return nil, err
 	}
 	b.WriteString("\nDomownicy:")
 	for _, x := range users {
-		fmt.Fprintf(&b, "\n- %s, dieta: %s, alergie: %s", x["name"], x["diet"], strings.Join(list(textValue(x["allergens"])), ", "))
+		fmt.Fprintf(&b, "\n- dieta: %s, alergie: %s", x["diet"], strings.Join(list(textValue(x["allergens"])), ", "))
 	}
 	b.WriteString("\nW domu jest:")
 	for _, p := range ps {
