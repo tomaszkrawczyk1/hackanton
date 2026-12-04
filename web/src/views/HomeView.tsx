@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { api, ApiError } from '../api';
 import { formatTimeFromUnix, parseYMD, toLocalDateString, userInitial } from '../format';
 import type { AppState, CalendarEvent, HouseholdUser } from '../types';
-import { PlusIcon, TrashIcon, WifiOffIcon } from '../components/Icons';
+import { PlusIcon, TrashIcon } from '../components/Icons';
 import { Sheet } from '../components/Sheet';
 
 interface HomeViewProps {
@@ -160,11 +160,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ state, onRefresh, onToast })
           >
             Poza domem
           </button>
-        </div>
-
-        <div className="wifi-placeholder" role="status">
-          <WifiOffIcon size={18} />
-          <span>Wykrywanie przez Wi-Fi: niepodłączone</span>
         </div>
       </section>
 
