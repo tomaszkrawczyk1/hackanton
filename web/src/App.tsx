@@ -39,6 +39,8 @@ export const App: React.FC = () => {
   const [notifsOpen, setNotifsOpen] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'error' } | null>(null);
   const toastTimer = useRef<number | null>(null);
+  const latestRefresh = useRef(0);
+  const finishedRefresh = useRef(0);
 
   const showToast = useCallback((msg: string, tone: 'info' | 'error' = 'info') => {
     setToast({ msg, tone });
@@ -47,12 +49,15 @@ export const App: React.FC = () => {
   }, []);
 
   const refreshState = useCallback(async () => {
+    const current = ++latestRefresh.current;
     try {
       const next = await api.getState();
+      if (current !== latestRefresh.current) return;
       setState(next);
       setAuthRequired(false);
       setLoadError('');
     } catch (err) {
+      if (current !== latestRefresh.current) return;
       if (err instanceof ApiError && err.status === 401) {
         setAuthRequired(true);
         setState(null);
@@ -60,13 +65,32 @@ export const App: React.FC = () => {
         setLoadError(err instanceof ApiError ? err.message : 'Nie udało się pobrać danych.');
       }
     } finally {
-      setLoading(false);
+      if (current === latestRefresh.current) {
+        finishedRefresh.current = current;
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     refreshState();
   }, [refreshState]);
+
+  // Show changes made by other people. Paused in the profile, where a refresh would reset the form.
+  const live = state !== null && !profileOpen;
+  useEffect(() => {
+    if (!live) return;
+    const refreshVisible = () => {
+      const idle = finishedRefresh.current === latestRefresh.current;
+      if (idle && !document.hidden) refreshState();
+    };
+    const id = window.setInterval(refreshVisible, 5000);
+    document.addEventListener('visibilitychange', refreshVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', refreshVisible);
+    };
+  }, [live, refreshState]);
 
   useEffect(() => {
     storageSet('tab', tab);
@@ -78,6 +102,7 @@ export const App: React.FC = () => {
     } catch {
       // ignore
     }
+    latestRefresh.current++;
     setProfileOpen(false);
     setState(null);
     setAuthRequired(true);
@@ -202,16 +227,19 @@ export const App: React.FC = () => {
           {tab === 'fridge' && (
             <FridgeView state={state} onRefresh={refreshState} onToast={showToast} />
           )}
-          {tab === 'chef' && (
+          {/* Stay mounted, so AI answers survive switching tabs. */}
+          <div hidden={tab !== 'chef'}>
             <ChefView state={state} onRefresh={refreshState} onToast={showToast} />
-          )}
+          </div>
           {tab === 'home' && (
             <HomeView state={state} onRefresh={refreshState} onToast={showToast} />
           )}
           {tab === 'shopping' && (
             <ShoppingView state={state} onRefresh={refreshState} onToast={showToast} />
           )}
-          {tab === 'chat' && <ChatView onRefresh={refreshState} onToast={showToast} />}
+          <div hidden={tab !== 'chat'}>
+            <ChatView onRefresh={refreshState} onToast={showToast} />
+          </div>
         </div>
       </main>
 

@@ -165,9 +165,21 @@ func (l *limiter) ok(key string, max int, per time.Duration) bool {
 
 var limits = limiter{hits: map[string][]time.Time{}}
 
+// forgive takes back the latest hit, so successful logins do not use up the limit.
+func (l *limiter) forgive(key string) {
+	l.Lock()
+	defer l.Unlock()
+	if n := len(l.hits[key]); n > 1 {
+		l.hits[key] = l.hits[key][:n-1]
+	} else {
+		delete(l.hits, key)
+	}
+}
+
+func authKey(r *http.Request) string { return "ip:" + r.Header.Get("Cf-Connecting-Ip") }
+
 func authLimit(r *http.Request) error {
-	ip := r.Header.Get("Cf-Connecting-Ip")
-	if !limits.ok("ip:"+ip, 15, 10*time.Minute) || !limits.ok("auth", 200, 10*time.Minute) {
+	if !limits.ok(authKey(r), 15, 10*time.Minute) || !limits.ok("auth", 200, 10*time.Minute) {
 		return userErr{429, "Za dużo prób. Odczekaj 10 minut."}
 	}
 	return nil
@@ -408,6 +420,7 @@ func (a *app) join(w http.ResponseWriter, r *http.Request) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	limits.forgive(authKey(r))
 	http.SetCookie(w, c)
 	return nil
 }
@@ -441,6 +454,7 @@ func (a *app) signin(w http.ResponseWriter, r *http.Request) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	limits.forgive(authKey(r))
 	http.SetCookie(w, c)
 	return nil
 }

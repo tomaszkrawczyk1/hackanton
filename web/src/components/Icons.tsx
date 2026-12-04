@@ -94,16 +94,6 @@ export const TrashIcon: React.FC<IconProps> = ({ size = 16, className }) => (
   </svg>
 );
 
-export const WifiOffIcon: React.FC<IconProps> = ({ size = 18, className }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <line x1="3" y1="3" x2="21" y2="21" />
-    <path d="M8.5 16.5a5 5 0 0 1 7 0" />
-    <path d="M5 12.5a10 10 0 0 1 5.2-2.6" />
-    <path d="M14.5 10a10 10 0 0 1 4.5 2.5" />
-    <circle cx="12" cy="19.5" r="0.8" fill="currentColor" />
-  </svg>
-);
-
 export const SparkIcon: React.FC<IconProps> = ({ size = 17, className }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
     <path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9L12 3Z" />

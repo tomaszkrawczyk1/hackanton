@@ -231,6 +231,9 @@ func TestChatStateAndRecipeValidation(t *testing.T) {
 		if strings.Contains(context, "PrywatnaNazwa") || strings.Contains(context, "Produkt X,") {
 			t.Errorf("niedozwolony kontekst: %s", context)
 		}
+		if !strings.Contains(context, "domowym kucharzem") && !strings.Contains(context, "alergie: mleko") {
+			t.Errorf("chat does not know allergies: %s", context)
+		}
 		answer := `{"reply":"Sprawdzam","actions":[{"type":"cancel","id":1},{"type":"event","title":"Luka","start":"2026-03-29T02:30","end":"2026-03-29T04:30"}]}`
 		if strings.Contains(context, "domowym kucharzem") {
 			answer = `{"recipes":[
@@ -390,5 +393,56 @@ func TestRecipesSkipFoodExpiredBeforePlannedMeal(t *testing.T) {
 		if w := apiRequest(a, "POST", "/api/recipes", body, 1); w.Code != want {
 			t.Fatalf("meal in %d days: %d %s", days, w.Code, w.Body)
 		}
+	}
+}
+
+func TestDuplicateReceiptIsRejected(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	for _, tc := range []struct {
+		body string
+		want int
+	}{
+		{`{"store":"Sklep","date":"2026-03-26","items":[{"name":"Chleb","price":4.99},{"name":"Mleko","price":3.49}]}`, 200},
+		{`{"store":"SKLEP","date":"2026-03-26","items":[{"name":"Chleb żytni","price":4.99},{"name":"Mleko","price":3.49}]}`, 409},
+		{`{"store":"Sklep","date":"2026-03-26","items":[{"name":"Chleb","price":8.48}]}`, 200},
+		{`{"store":"Sklep","date":"2026-03-26","items":[{"name":"Baton","price":8.48}]}`, 200},
+		{`{"store":"Sklep","date":"2026-03-25","items":[{"name":"Chleb","price":4.99},{"name":"Mleko","price":3.49}]}`, 200},
+	} {
+		if w := apiRequest(a, "POST", "/api/receipt", tc.body, 1); w.Code != tc.want {
+			t.Fatalf("%s: %d %s", tc.body, w.Code, w.Body)
+		}
+	}
+	rows, err := a.rows("SELECT id FROM products")
+	if err != nil || len(rows) != 6 {
+		t.Fatalf("products after a rejected duplicate: %d %v", len(rows), err)
+	}
+}
+
+func TestLoginLimitCountsOnlyFailures(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	execTestSQL(t, a, "INSERT INTO settings VALUES('invite','sample')")
+	send := func(path, password string) int {
+		r := httptest.NewRequest("POST", path, strings.NewReader(`{"name":"Limit","password":"`+password+`","code":"sample"}`))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Cf-Connecting-Ip", "192.0.2.77")
+		w := httptest.NewRecorder()
+		a.routes().ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := send("/api/join", "good-password"); code != 200 {
+		t.Fatal(code)
+	}
+	for i := range 16 {
+		if code := send("/api/login", "good-password"); code != 200 {
+			t.Fatalf("login %d: %d", i, code)
+		}
+	}
+	for i := range 15 {
+		if code := send("/api/login", "wrong-password"); code != 403 {
+			t.Fatalf("failure %d: %d", i, code)
+		}
+	}
+	if code := send("/api/login", "good-password"); code != 429 {
+		t.Fatalf("after the limit: %d", code)
 	}
 }
