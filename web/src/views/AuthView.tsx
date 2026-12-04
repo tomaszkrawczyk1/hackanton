@@ -15,7 +15,19 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(clearInviteCode, []);
+  useEffect(() => {
+    clearInviteCode();
+    // A link opened in this tab changes only the fragment, without a page load.
+    const openInvite = () => {
+      const invited = readInviteCode();
+      if (!invited) return;
+      setCode(invited);
+      setMode('join');
+      clearInviteCode();
+    };
+    window.addEventListener('hashchange', openInvite);
+    return () => window.removeEventListener('hashchange', openInvite);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
