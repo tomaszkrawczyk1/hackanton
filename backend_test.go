@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -444,5 +445,167 @@ func TestLoginLimitCountsOnlyFailures(t *testing.T) {
 	}
 	if code := send("/api/login", "good-password"); code != 429 {
 		t.Fatalf("after the limit: %d", code)
+	}
+}
+
+func guardStatus(t *testing.T, a *app) (string, int64) {
+	t.Helper()
+	g, err := a.guardState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g["status"].(string), g["deadline"].(int64)
+}
+
+func guardNotifs(t *testing.T, a *app, title string) string {
+	t.Helper()
+	var users string
+	if err := a.db.QueryRow("SELECT coalesce(group_concat(user_id),'') FROM (SELECT user_id FROM notifs WHERE title=? ORDER BY user_id)", title).Scan(&users); err != nil {
+		t.Fatal(err)
+	}
+	return users
+}
+
+func TestGuardDecisions(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	now := a.now()
+	a.now = func() time.Time { return now }
+	call := func(method, path, body string, uid int64, want int) {
+		t.Helper()
+		if w := apiRequest(a, method, path, body, uid); w.Code != want {
+			t.Fatalf("%s %s %s: %d %s", method, path, body, w.Code, w.Body)
+		}
+	}
+	call("POST", "/api/guard/devices", `{"name":"Pani Ania (sprzątanie)"}`, 1, 200)
+	ids := map[string]int64{}
+	rows, err := a.rows("SELECT d.id," + guardDeviceName + " name FROM guard_devices d LEFT JOIN users u ON u.id=d.user_id")
+	if err != nil || len(rows) != 4 {
+		t.Fatalf("urządzenia: %v %v", rows, err)
+	}
+	for _, r := range rows {
+		ids[textValue(r["name"])] = r["id"].(int64)
+	}
+	phone := fmt.Sprintf(`{"id":%d,"connected":%%t}`, ids["Telefon: Ola"])
+	guest := fmt.Sprintf(`{"id":%d,"connected":%%t}`, ids["Pani Ania (sprzątanie)"])
+
+	// Domownik wraca przed końcem odliczania.
+	call("POST", "/api/guard/door", "", 1, 200)
+	if s, d := guardStatus(t, a); s != "counting" || d != now.Unix()+60 {
+		t.Fatalf("po wejściu: %s %d", s, d)
+	}
+	now = now.Add(59 * time.Second)
+	call("POST", "/api/guard/wifi", fmt.Sprintf(phone, true), 2, 200)
+	if s, _ := guardStatus(t, a); s != "idle" {
+		t.Fatalf("po powrocie: %s", s)
+	}
+
+	// Ktoś z domowników jest w domu: tylko wpis.
+	call("POST", "/api/guard/door", "", 1, 200)
+	if s, _ := guardStatus(t, a); s != "idle" {
+		t.Fatalf("drzwi, gdy ktoś jest: %s", s)
+	}
+
+	// Gość przerywa odliczanie bez alarmu.
+	call("POST", "/api/guard/wifi", fmt.Sprintf(phone, false), 1, 200)
+	call("POST", "/api/guard/door", "", 1, 200)
+	call("POST", "/api/guard/wifi", fmt.Sprintf(guest, true), 1, 200)
+	if s, _ := guardStatus(t, a); s != "idle" || guardNotifs(t, a, "Gość w domu") != "1,2" || guardNotifs(t, a, "Alarm w domu") != "" {
+		t.Fatalf("gość: %s %q", s, guardNotifs(t, a, "Gość w domu"))
+	}
+
+	// Nikt się nie łączy: alarm po krótszym odliczaniu, wysłany raz.
+	call("POST", "/api/guard/wifi", fmt.Sprintf(guest, false), 1, 200)
+	call("PATCH", "/api/guard", `{"delay":9}`, 1, 400)
+	call("PATCH", "/api/guard", `{"delay":61}`, 1, 400)
+	call("PATCH", "/api/guard", `{"delay":10}`, 1, 200)
+	call("POST", "/api/guard/door", "", 1, 200)
+	now = now.Add(9 * time.Second)
+	if err := a.guardCheck(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := guardStatus(t, a); s != "counting" {
+		t.Fatalf("przed terminem: %s", s)
+	}
+	now = now.Add(time.Second)
+	for range 2 {
+		if err := a.guardCheck(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s, _ := guardStatus(t, a); s != "alarm" || guardNotifs(t, a, "Alarm w domu") != "1,2" {
+		t.Fatalf("alarm: %s %q", s, guardNotifs(t, a, "Alarm w domu"))
+	}
+
+	// Spóźniony telefon nie wyłącza alarmu; robi to dopiero domownik.
+	call("POST", "/api/guard/wifi", fmt.Sprintf(phone, true), 1, 200)
+	if s, _ := guardStatus(t, a); s != "alarm" {
+		t.Fatalf("po spóźnionym powrocie: %s", s)
+	}
+	call("POST", "/api/guard/dismiss", "", 2, 200)
+	call("POST", "/api/guard/dismiss", "", 2, 409)
+	var who int64
+	if err := a.db.QueryRow("SELECT user_id FROM guard_log WHERE kind='dismiss'").Scan(&who); err != nil || who != 2 {
+		t.Fatalf("kto wyłączył: %d %v", who, err)
+	}
+	if s, _ := guardStatus(t, a); s != "idle" {
+		t.Fatalf("po wyłączeniu: %s", s)
+	}
+	call("DELETE", fmt.Sprintf("/api/guard/devices/%d", ids["Telefon: Ola"]), "", 1, 404)
+}
+
+func TestGuardAlarmAfterRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "domownik.db")
+	db, err := openDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO users(id,name,color) VALUES(1,'Ola','x'); INSERT INTO settings VALUES('guard_status','counting'),('guard_deadline','1000')"); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	db, err = openDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	a := &app{db: db, loc: time.UTC, now: func() time.Time { return time.Unix(1001, 0) }}
+	if err := a.guardCheck(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := guardStatus(t, a); s != "alarm" || guardNotifs(t, a, "Alarm w domu") != "1" {
+		t.Fatalf("po restarcie: %s %q", s, guardNotifs(t, a, "Alarm w domu"))
+	}
+}
+
+func TestGuardDemoCleanup(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	if w := apiRequest(a, "POST", "/api/demo", "", 1); w.Code != 200 {
+		t.Fatal(w.Body)
+	}
+	if _, err := a.guardState(); err != nil {
+		t.Fatal(err)
+	}
+	var demoPhone, demoGuest int64
+	if err := a.db.QueryRow(`SELECT (SELECT min(d.id) FROM guard_devices d JOIN users u ON u.id=d.user_id WHERE u.demo=1),
+		(SELECT min(id) FROM guard_devices WHERE user_id IS NULL AND demo=1)`).Scan(&demoPhone, &demoGuest); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{demoGuest, demoPhone} {
+		apiRequest(a, "POST", "/api/guard/door", "", 1)
+		if w := apiRequest(a, "POST", "/api/guard/wifi", fmt.Sprintf(`{"id":%d,"connected":true}`, id), 1); w.Code != 200 {
+			t.Fatal(w.Body)
+		}
+	}
+	if w := apiRequest(a, "DELETE", "/api/demo", "", 1); w.Code != 200 {
+		t.Fatal(w.Body)
+	}
+	var devices, demoLogs, logs int
+	if err := a.db.QueryRow(`SELECT (SELECT count(*) FROM guard_devices WHERE demo=1 OR user_id IS NULL),
+		(SELECT count(*) FROM guard_log WHERE demo=1 OR device_id IS NOT NULL), (SELECT count(*) FROM guard_log)`).Scan(&devices, &demoLogs, &logs); err != nil {
+		t.Fatal(err)
+	}
+	// Zostają tylko dwa wpisy o wejściu przez drzwi, niezwiązane z urządzeniami demo.
+	if devices != 0 || demoLogs != 0 || logs != 2 {
+		t.Fatalf("resztki strażnika: %d %d %d", devices, demoLogs, logs)
 	}
 }

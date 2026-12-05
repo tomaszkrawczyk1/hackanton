@@ -72,6 +72,7 @@ func (a *app) loadDemo(w http.ResponseWriter, r *http.Request, u *user) (any, er
 		ins("INSERT INTO events(user_id,title,start,end,demo) VALUES(?,'Praca',?,?,1)", kuba, at(i, 12), at(i, 20))
 	}
 	ins("INSERT INTO shopping(name,price,reason,demo) VALUES('Masło',749,'skończyło się',1)")
+	ins("INSERT INTO guard_devices(name,demo) VALUES('Pani Ania (sprzątanie)',1),('Babcia Halina',1)")
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +95,7 @@ func deleteDemo(tx *sql.Tx) error {
 	if _, err := tx.Exec("UPDATE products SET locked=0 WHERE owner_id IN (SELECT id FROM users WHERE demo=1)"); err != nil {
 		return err
 	}
-	for _, t := range []string{"products", "receipts", "events", "meals", "shopping", "users"} {
+	for _, t := range []string{"products", "receipts", "events", "meals", "shopping", "guard_log", "guard_devices", "users"} {
 		if _, err := tx.Exec("DELETE FROM " + t + " WHERE demo=1"); err != nil {
 			return err
 		}

@@ -114,6 +114,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go a.loop(ctx)
+	go a.guardLoop(ctx)
 	srv := &http.Server{Addr: env("ADDR", "127.0.0.1:8797"), Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 60 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -333,6 +334,13 @@ func (a *app) routes() http.Handler {
 	on("POST /api/notifs/read", a.readNotifs)
 	on("POST /api/demo", a.loadDemo)
 	on("DELETE /api/demo", a.dropDemo)
+	on("PATCH /api/guard", a.patchGuard)
+	on("POST /api/guard/door", a.guardDoor)
+	on("POST /api/guard/wifi", a.guardWifi)
+	on("POST /api/guard/devices", a.addGuardDevice)
+	on("DELETE /api/guard/devices/{id}", a.deleteGuardDevice)
+	on("POST /api/guard/dismiss", a.guardDismiss)
+	on("POST /api/guard/reset", a.guardReset)
 	web, _ := fs.Sub(dist, "web/dist")
 	files := http.FileServerFS(web)
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {

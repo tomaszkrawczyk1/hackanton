@@ -135,9 +135,12 @@ func (a *app) state(w http.ResponseWriter, r *http.Request, u *user) (any, error
 		return nil, err
 	}
 	out := map[string]any{"users": users, "today": now.Format(time.DateOnly), "invite": a.setting("invite"), "vapid": a.vapidPub,
-		"equipment": list(a.setting("equipment")), "budget": a.budget(), "wifi": map[string]bool{"connected": false},
+		"equipment": list(a.setting("equipment")), "budget": a.budget(),
 		"me": map[string]any{"id": u.ID, "name": u.Name, "color": u.Color, "diet": u.Diet, "allergens": u.Allergens,
 			"ics_url": u.ICSURL, "ics_error": u.ICSErr, "ics_at": u.ICSAt, "feed": "cal/" + feed + ".ics"}}
+	if out["guard"], err = a.guardState(); err != nil {
+		return nil, err
+	}
 	if out["products"], err = a.products(); err != nil {
 		return nil, err
 	}
