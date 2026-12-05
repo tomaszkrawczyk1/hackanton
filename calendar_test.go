@@ -406,7 +406,6 @@ func TestLegacyCalendarSchemaMigratesAndKeepsHiddenRows(t *testing.T) {
 	a := testCalendarApp(t, "2026-03-26 12:00")
 	execTestSQL(t, a, "ALTER TABLE users DROP COLUMN ics_revision")
 	execTestSQL(t, a, "ALTER TABLE events DROP COLUMN recurrence_start")
-	execTestSQL(t, a, "INSERT INTO products(name,category,locked) VALUES('stary','inne',1)")
 	eventAt := time.Date(2026, 3, 27, 9, 0, 0, 0, time.UTC).Unix()
 	execTestSQL(t, a, "INSERT INTO events(user_id,title,start,end,source,uid,hidden) VALUES(1,'stare',?,?,'ics','file:migrate',1)", eventAt, eventAt+3600)
 	var path string
@@ -425,10 +424,6 @@ func TestLegacyCalendarSchemaMigratesAndKeepsHiddenRows(t *testing.T) {
 	input := testICS("BEGIN:VEVENT\nUID:migrate\nRECURRENCE-ID:20260327T090000Z\nDTSTART:20260327T110000Z\nDURATION:PT1H\nEND:VEVENT\n")
 	if count, err := a.importICS(1, strings.NewReader(input), "file:"); count != 0 || err != nil {
 		t.Fatalf("import starszej bazy: %d %v", count, err)
-	}
-	var locked int
-	if err := db.QueryRow("SELECT locked FROM products").Scan(&locked); err != nil || locked != 0 {
-		t.Fatalf("blokada bez właściciela: %d %v", locked, err)
 	}
 	var identity int64
 	if err := db.QueryRow("SELECT recurrence_start FROM events WHERE hidden=1").Scan(&identity); err != nil || identity != eventAt {

@@ -90,6 +90,10 @@ func (a *app) setSetting(k, v string) error {
 	return setSetting(a.db, k, v)
 }
 
+type execer interface {
+	Exec(string, ...any) (sql.Result, error)
+}
+
 func setSetting(db execer, k, v string) error {
 	_, err := db.Exec("INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", k, v)
 	return err

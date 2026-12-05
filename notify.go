@@ -3,10 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -76,92 +74,6 @@ func (a *app) pushNotification(userID int64, title, body string, client *http.Cl
 	}
 }
 
-func (a *app) expiryNotifications(now time.Time) error {
-	now = now.In(a.loc)
-	if now.Hour() < 8 {
-		return nil
-	}
-	today, tomorrow := now.Format(time.DateOnly), now.AddDate(0, 0, 1).Format(time.DateOnly)
-	key := "expiry:" + today
-	users, err := a.rows(`SELECT id FROM users WHERE demo=0 AND NOT EXISTS
-		(SELECT 1 FROM notifs WHERE user_id=users.id AND key=?)`, key)
-	if err != nil || len(users) == 0 {
-		return err
-	}
-	products, err := a.rows(`SELECT name,category,expiry,opened,owner_id FROM products
-		WHERE status='active' ORDER BY name,id`)
-	if err != nil {
-		return err
-	}
-	type dueProduct struct {
-		name, expiry string
-		owner        any
-	}
-	due := make([]dueProduct, 0)
-	for _, product := range products {
-		expiry := effectiveExpiry(textValue(product["category"]), textValue(product["expiry"]), textValue(product["opened"]))
-		if expiry != "" && expiry <= tomorrow {
-			due = append(due, dueProduct{textValue(product["name"]), expiry, product["owner_id"]})
-		}
-	}
-	for _, user := range users {
-		id := user["id"].(int64)
-		var expired, todayNames, tomorrowNames []string
-		for _, product := range due {
-			if product.owner != nil && product.owner != id {
-				continue
-			}
-			switch {
-			case product.expiry < today:
-				expired = append(expired, product.name)
-			case product.expiry == today:
-				todayNames = append(todayNames, product.name)
-			default:
-				tomorrowNames = append(tomorrowNames, product.name)
-			}
-		}
-		parts := make([]string, 0, 4)
-		for _, group := range []struct {
-			label string
-			names []string
-		}{{"Po terminie", expired}, {"Dziś", todayNames}, {"Jutro", tomorrowNames}} {
-			if len(group.names) != 0 {
-				parts = append(parts, group.label+": "+strings.Join(group.names, ", ")+".")
-			}
-		}
-		if len(parts) != 0 {
-			parts = append(parts, "Zużyj albo wyrzuć.")
-			a.notifyAt(id, key, "Terminy produktów", strings.Join(parts, " "), now)
-		}
-	}
-	return nil
-}
-
-func (a *app) mealNotifications(now time.Time) error {
-	now = now.In(a.loc)
-	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, a.loc)
-	meals, err := a.rows(`SELECT DISTINCT m.id,m.title,m.created,e.user_id
-		FROM events e JOIN users u ON u.id=e.user_id AND u.demo=0
-		JOIN meals m ON e.end>m.created
-		WHERE m.created BETWEEN ? AND ? AND e.hidden=0 AND e.end>e.start AND e.end BETWEEN ? AND ?
-		AND NOT (u.presence='home' AND u.presence_at>=? AND u.presence_at<?)
-		AND (m.by_id IS NULL OR m.by_id<>e.user_id OR m.created<e.start)
-		AND NOT EXISTS (
-			SELECT 1 FROM events next
-			WHERE next.user_id=e.user_id AND next.hidden=0 AND next.id<>e.id
-			AND next.start<=e.end+1800 AND next.end>e.end AND next.end>next.start
-		)`, now.Add(-18*time.Hour).Unix(), now.Unix(),
-		now.Add(-30*time.Minute).Unix(), now.Add(10*time.Minute).Unix(), midnight.Unix(), midnight.AddDate(0, 0, 1).Unix())
-	if err != nil {
-		return err
-	}
-	for _, meal := range meals {
-		key := fmt.Sprintf("meal:%d:%d", meal["id"], meal["created"])
-		a.notifyAt(meal["user_id"].(int64), key, "Obiad czeka", "Podgrzej: "+textValue(meal["title"]), now)
-	}
-	return nil
-}
-
 var activeCalendarBatches sync.Map
 
 func (a *app) syncDueCalendars(now time.Time) {
@@ -187,12 +99,6 @@ func (a *app) syncDueCalendars(now time.Time) {
 
 func (a *app) tick() {
 	now := a.now().In(a.loc)
-	if err := a.expiryNotifications(now); err != nil {
-		log.Print("sprawdzanie terminów produktów: ", err)
-	}
-	if err := a.mealNotifications(now); err != nil {
-		log.Print("sprawdzanie powrotów: ", err)
-	}
 	a.syncDueCalendars(now)
 }
 

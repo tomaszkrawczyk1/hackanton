@@ -326,27 +326,12 @@ func (a *app) routes() http.Handler {
 	on("GET /api/state", a.state)
 	on("PATCH /api/me", a.patchMe)
 	on("POST /api/me/ics", a.uploadICS)
-	on("PATCH /api/settings", a.patchSettings)
-	ai("POST /api/receipt/scan", a.scan)
-	on("POST /api/receipt", a.saveReceipt)
-	on("POST /api/products", a.addProduct)
-	on("PATCH /api/products/{id}", a.patchProduct)
-	on("DELETE /api/products/{id}", a.deleteProduct)
-	ai("POST /api/recipes", a.recipes)
-	on("POST /api/dinner", a.dinner)
-	on("POST /api/meals", a.addMeal)
-	on("DELETE /api/meals/{id}", a.del("meals"))
 	on("GET /api/events", a.listEvents)
 	on("POST /api/events", a.addEvent)
 	on("DELETE /api/events/{id}", a.deleteEvent)
 	ai("POST /api/chat", a.householdChat)
 	on("GET /api/chat/history", a.householdHistory)
 	m.HandleFunc("POST /internal/agent/mcp", a.houseMCP)
-	ai("POST /api/shopping/suggest", a.suggest)
-	on("POST /api/shopping", a.addShopping)
-	on("PATCH /api/shopping/{id}", a.patchShopping)
-	on("DELETE /api/shopping/{id}", a.del("shopping"))
-	on("POST /api/shopping/{id}/fridge", a.shoppingToFridge)
 	on("POST /api/push", a.addPush)
 	on("POST /api/notifs/read", a.readNotifs)
 	on("POST /api/demo", a.loadDemo)
@@ -519,7 +504,7 @@ func (a *app) logout(w http.ResponseWriter, r *http.Request, u *user) (any, erro
 	return nil, err
 }
 
-// del kasuje wspólny wpis (danie, pozycję listy zakupów).
+// del kasuje wpis ze wskazanej tabeli po id.
 func (a *app) del(table string) handler {
 	return func(w http.ResponseWriter, r *http.Request, u *user) (any, error) {
 		_, err := a.db.Exec("DELETE FROM "+table+" WHERE id=?", pathID(r))

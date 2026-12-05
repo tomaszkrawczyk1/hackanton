@@ -165,7 +165,7 @@ var chatResultTool = domTool{
 	Parameters: map[string]any{"type": "object", "required": []string{"reply", "actions"}, "properties": map[string]any{
 		"reply": map[string]string{"type": "string"},
 		"actions": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
-			"type":  map[string]any{"type": "string", "enum": []string{"event", "cancel", "shopping", "expected", "schedule", "domofon_reply"}},
+			"type":  map[string]any{"type": "string", "enum": []string{"event", "cancel", "expected", "schedule", "domofon_reply"}},
 			"title": map[string]string{"type": "string"}, "name": map[string]string{"type": "string"},
 			"start": map[string]string{"type": "string"}, "end": map[string]string{"type": "string"},
 			"purpose": map[string]string{"type": "string"}, "action": map[string]string{"type": "string"},

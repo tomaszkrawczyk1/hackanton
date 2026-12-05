@@ -28,80 +28,6 @@ func waitCalendarBatch(t *testing.T, a *app) {
 	t.Fatal("synchronizacja nie zakończyła się")
 }
 
-func TestExpiryNotifications(t *testing.T) {
-	a := testCalendarApp(t, "2026-03-26 07:59")
-	now := a.now()
-	a.now = func() time.Time { return now }
-	execTestSQL(t, a, `INSERT INTO products(name,category,expiry,opened,owner_id,status) VALUES
-		('kurczak','mieso','2026-04-04','2026-03-25',NULL,'active'),
-		('mleko','nabial','2026-03-27','',NULL,'active'),
-		('jaja','jajka','2026-03-24','',1,'active'),
-		('serek','sery','2026-03-26','',2,'active'),
-		('woda','napoje','','',NULL,'active'),
-		('śmietana','nabial','2026-03-26','',NULL,'used'),
-		('pomidor','warzywa','2026-03-28','',NULL,'active')`)
-	a.tick()
-	waitCalendarBatch(t, a)
-	var count int
-	if err := a.db.QueryRow("SELECT count(*) FROM notifs").Scan(&count); err != nil || count != 0 {
-		t.Fatalf("przed 8:00: %d, %v", count, err)
-	}
-
-	now = now.Add(time.Minute)
-	for range 2 {
-		a.tick()
-		waitCalendarBatch(t, a)
-	}
-	rows, err := a.rows("SELECT user_id,body,created FROM notifs ORDER BY user_id")
-	if err != nil || len(rows) != 2 {
-		t.Fatalf("po 8:00: %v, %v", rows, err)
-	}
-	want := []string{
-		"Po terminie: jaja. Dziś: kurczak. Jutro: mleko. Zużyj albo wyrzuć.",
-		"Dziś: kurczak, serek. Jutro: mleko. Zużyj albo wyrzuć.",
-	}
-	for i, row := range rows {
-		if row["body"] != want[i] || row["user_id"] != int64(i+1) || row["created"] != now.Unix() {
-			t.Errorf("powiadomienie %d: %v", i, row)
-		}
-	}
-	now = now.AddDate(0, 0, 1)
-	a.tick()
-	waitCalendarBatch(t, a)
-	if err := a.db.QueryRow("SELECT count(*) FROM notifs").Scan(&count); err != nil || count != 4 {
-		t.Fatalf("następnego dnia: %d, %v", count, err)
-	}
-}
-
-func TestMealNotificationsWaitForLastEvent(t *testing.T) {
-	a := testCalendarApp(t, "2026-03-26 17:00")
-	now := a.now()
-	a.now = func() time.Time { return now }
-	base := now.Unix()
-	execTestSQL(t, a, "INSERT INTO meals(title,created,by_id) VALUES('Zupa',?,1),('Stare danie',?,1)", base-3600, base-19*3600)
-	execTestSQL(t, a, `INSERT INTO events(user_id,title,start,end,hidden) VALUES
-		(1,'gotowanie w trakcie',?,?,0),(2,'pierwsze',?,?,0),(2,'ostatnie',?,?,0),
-		(2,'ukryte',?,?,1),(3,'demo',?,?,0)`,
-		base-7200, base, base-5400, base, base+1200, base+2700,
-		base+2800, base+3600, base-5400, base)
-	a.tick()
-	waitCalendarBatch(t, a)
-	var count int
-	if err := a.db.QueryRow("SELECT count(*) FROM notifs").Scan(&count); err != nil || count != 0 {
-		t.Fatalf("przed końcem ostatniego zdarzenia: %d, %v", count, err)
-	}
-	now = now.Add(35 * time.Minute)
-	for range 2 {
-		a.tick()
-		waitCalendarBatch(t, a)
-	}
-	rows, err := a.rows("SELECT user_id,title,body FROM notifs")
-	if err != nil || len(rows) != 1 || rows[0]["user_id"] != int64(2) ||
-		rows[0]["title"] != "Obiad czeka" || rows[0]["body"] != "Podgrzej: Zupa" {
-		t.Fatalf("powiadomienie o obiedzie: %v, %v", rows, err)
-	}
-}
-
 func TestNotifyConcurrentDeduplication(t *testing.T) {
 	a := testCalendarApp(t, "2026-03-26 17:00")
 	a.db.SetMaxOpenConns(4)
@@ -202,33 +128,6 @@ func TestLoopRecoversFromInitialPanic(t *testing.T) {
 	a.loop(ctx)
 	if !called {
 		t.Fatal("nie uruchomiono pierwszego tick")
-	}
-}
-
-func TestMealNotificationsUseOverlappingReturnAndManualPresence(t *testing.T) {
-	a := testCalendarApp(t, "2026-03-26 23:55")
-	now := a.now()
-	base := now.Unix()
-	execTestSQL(t, a, "INSERT INTO meals(title,created,by_id) VALUES('Zupa',?,3)", base-3600)
-	execTestSQL(t, a, `INSERT INTO events(user_id,title,start,end) VALUES
-		(1,'krótkie',?,?),(1,'przez północ',?,?),(2,'powrót',?,?)`,
-		base-3600, base, base-600, base+1800, base-3600, base)
-	execTestSQL(t, a, "UPDATE users SET presence='home',presence_at=? WHERE id=2", base-600)
-	if err := a.mealNotifications(now); err != nil {
-		t.Fatal(err)
-	}
-	rows, err := a.rows("SELECT user_id FROM notifs")
-	if err != nil || len(rows) != 0 {
-		t.Fatalf("za wcześnie: %v %v", rows, err)
-	}
-	for range 2 {
-		if err := a.mealNotifications(now.Add(20 * time.Minute)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	rows, err = a.rows("SELECT user_id FROM notifs ORDER BY user_id")
-	if err != nil || len(rows) != 2 || rows[0]["user_id"] != int64(1) || rows[1]["user_id"] != int64(2) {
-		t.Fatalf("po północy: %v %v", rows, err)
 	}
 }
 
