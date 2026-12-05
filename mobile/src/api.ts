@@ -189,7 +189,7 @@ export const api = {
     inside: boolean;
     observed_at: number;
     accuracy: number;
-    source: 'gps';
+    source: 'gps' | 'gps-demo';
   }) =>
     request<{ ok: boolean }>('/api/guard/presence', {
       method: 'POST',
