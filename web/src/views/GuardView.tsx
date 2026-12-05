@@ -148,7 +148,9 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, on
               {guard.status === 'alarm' ? <AlertIcon size={24} /> : guard.status === 'counting' ? <TimerIcon size={24} /> : <ShieldIcon size={24} />}
             </span>
             <div className="guard-status-main">
-              <h2 className="guard-status-title">{statusTitle}</h2>
+              <h2 id="guard-status-title" className="guard-status-title" tabIndex={-1}>
+                {statusTitle}
+              </h2>
               <p className="guard-status-text">{statusText}</p>
             </div>
           </div>
@@ -220,7 +222,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, on
                           {title} {owner && owner.id === state.me.id && <span className="muted-tag">(Ty)</span>}
                         </div>
                         <div className="list-row-sub">
-                          {d.trusted ? 'Telefon · zaufany' : 'Gość · niezaufane'} · {on ? 'w Wi-Fi' : 'poza siecią'}
+                          {d.trusted ? 'Telefon · zaufany' : 'Gość · niezaufane'} · {on ? 'w Wi-Fi' : 'poza Wi-Fi'}
                         </div>
                       </div>
                     </div>
@@ -247,7 +249,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, on
                           disabled={locked}
                           onClick={() => run(`del${d.id}`, () => api.deleteGuardDevice(d.id), 'Usunięto urządzenie gościa.')}
                         >
-                          <TrashIcon size={17} />
+                          <TrashIcon size={15} />
                         </button>
                       )}
                     </div>
@@ -266,7 +268,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, on
                 onChange={(e) => setGuestName(e.target.value)}
               />
               <button type="submit" className="btn btn--secondary" disabled={locked || guestName.trim().length < 2}>
-                <PlusIcon size={16} />
+                <PlusIcon size={18} />
                 <span>Dodaj</span>
               </button>
             </form>

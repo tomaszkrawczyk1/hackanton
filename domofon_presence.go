@@ -51,6 +51,14 @@ func (a *app) presence(now time.Time) (map[int64]map[string]any, error) {
 			}
 		}
 	}
+	phones, err := a.rows("SELECT user_id FROM guard_devices WHERE user_id IS NOT NULL AND connected=1")
+	if err != nil {
+		return nil, err
+	}
+	wifi := make(map[int64]bool, len(phones))
+	for _, phone := range phones {
+		wifi[dbInt(phone["user_id"])] = true
+	}
 	out := map[int64]map[string]any{}
 	for _, u := range people {
 		id := dbInt(u["id"])
@@ -59,8 +67,10 @@ func (a *app) presence(now time.Time) (map[int64]map[string]any, error) {
 		status, until := presenceAt(ranges[id], now.Unix())
 		if manual {
 			status, until = p, 0
+		} else if wifi[id] {
+			status, until = "home", 0
 		}
-		out[id] = map[string]any{"status": status, "until": until, "manual": manual}
+		out[id] = map[string]any{"status": status, "until": until, "manual": manual, "wifi": wifi[id]}
 	}
 	return out, nil
 }

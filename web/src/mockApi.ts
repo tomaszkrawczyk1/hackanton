@@ -59,6 +59,7 @@ let state: AppState = {
       status: 'home',
       until: 0,
       manual: false,
+      wifi: true,
     },
     {
       id: 2,
@@ -70,6 +71,7 @@ let state: AppState = {
       status: 'away',
       until: unixAt(now, 0, 18, 30),
       manual: false,
+      wifi: false,
     },
     {
       id: 3,
@@ -81,6 +83,7 @@ let state: AppState = {
       status: 'home',
       until: 0,
       manual: true,
+      wifi: false,
     },
   ],
   products: [
@@ -395,6 +398,15 @@ function mockGuard(path: string, method: string, json: unknown): unknown {
     const connected = body.connected ? 1 : 0;
     if (d.connected === connected) return { ok: true };
     d.connected = connected;
+    // Like the server: a trusted phone in Wi-Fi means home, unless set by hand; leaving changes nothing.
+    const owner = state.users.find((u) => u.id === d.user_id);
+    if (owner) {
+      owner.wifi = connected === 1;
+      if (connected && !owner.manual) {
+        owner.status = 'home';
+        owner.until = 0;
+      }
+    }
     if (!connected) {
       guardLog('wifi', `${d.name} rozłącza się z Wi-Fi.`, d.id);
     } else if (g.status !== 'counting') {
@@ -438,6 +450,7 @@ function mockGuard(path: string, method: string, json: unknown): unknown {
     g.status = 'idle';
     g.deadline = 0;
     g.devices.forEach((d) => (d.connected = 0));
+    state.users.forEach((u) => (u.wifi = false));
     g.log = [];
     guardLog('reset', `Symulacja wyzerowana przez: ${state.me.name}.`, null, state.me.id);
     return { ok: true };

@@ -40,6 +40,7 @@ export interface HouseholdUser {
   status: 'home' | 'away';
   until: number;
   manual: boolean;
+  wifi: boolean; // trusted phone connected to the guard's Wi-Fi
 }
 
 export interface Product {
