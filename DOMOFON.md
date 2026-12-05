@@ -49,7 +49,7 @@ Serwer przekazuje `response.audio.delta` (pole `delta`, base64 PCM16 LE mono 24 
 
 ## Dane i zasady
 
-`fixed_schedules` przechowuje tygodniowe sloty. Ręczna obecność z bieżącego dnia zastępuje plan. Widoczne zdarzenia kalendarza mają pierwszeństwo przed slotami. Kalendarz zachowuje dotychczasowe znaczenie nieobecności poza wpisami z `status:"home"` (`POST api/events` przyjmuje pole opcjonalne, `api/state` je zwraca).
+`fixed_schedules` przechowuje tygodniowe sloty. Ręczna obecność z bieżącego dnia zastępuje plan. Jawny wpis obecności w domu ma pierwszeństwo przed pokrywającą się nieobecnością. Widoczne zdarzenia kalendarza mają pierwszeństwo przed slotami. Kalendarz zachowuje dotychczasowe znaczenie nieobecności poza wpisami z `status:"home"` (`POST api/events` przyjmuje pole opcjonalne, `api/state` je zwraca).
 
 `expected_visitors` przechowuje okno i instrukcję, `visits` czas, dane gościa, wynik i otwarcie, `visit_transcript` wypowiedzi, `domofon_requests` pytania i decyzje, a `mobile_sessions` i `expo_devices` sesje i urządzenia. Narzędzia serwera: `register_visit`, `presence`, `open_door`, `call_member`, `ask_members`. Serwer dopasowuje nazwę w aktualnym oknie, odmawia przy niejednoznaczności i przed otwarciem sprawdza uprawnienie. Otwarcie jest jednokrotne na wizytę. Dopasowanie w demo opiera się na nazwie podanej przez gościa, więc przekaźnik pozostaje symulacją. Gość bez dopasowania dostaje ogólną informację bez nazwisk, dokładnych godzin i szczegółów planu. Domownik dostaje powiadomienie w aplikacji oraz Web Push lub Expo Push.
 

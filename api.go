@@ -124,7 +124,7 @@ func (a *app) state(w http.ResponseWriter, r *http.Request, u *user) (any, error
 	if out["notifs"], err = a.rows("SELECT id,title,body,created,read FROM notifs WHERE user_id=? ORDER BY id DESC LIMIT 30", u.ID); err != nil {
 		return nil, err
 	}
-	out["events"], err = a.rows(`SELECT id,user_id,CASE WHEN source='ics' AND user_id<>? THEN 'Zajęte' ELSE title END title,start,end,source
+	out["events"], err = a.rows(`SELECT id,user_id,CASE WHEN source='ics' AND user_id<>? THEN 'Zajęte' ELSE title END title,start,end,source,status
 		FROM events WHERE hidden=0 AND end>? AND start<? ORDER BY start`, u.ID, now.AddDate(0, 0, -8).Unix(), now.AddDate(0, 0, 60).Unix())
 	return out, err
 }

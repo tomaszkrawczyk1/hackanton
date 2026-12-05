@@ -31,7 +31,11 @@ func (a *app) presence(now time.Time) (map[int64]map[string]any, error) {
 	ranges := map[int64][]presenceRange{}
 	for _, v := range events {
 		id := dbInt(v["user_id"])
-		ranges[id] = append(ranges[id], presenceRange{dbInt(v["start"]), dbInt(v["end"]), textValue(v["status"]), 2})
+		status, priority := textValue(v["status"]), 2
+		if status == "home" {
+			priority = 3
+		}
+		ranges[id] = append(ranges[id], presenceRange{dbInt(v["start"]), dbInt(v["end"]), status, priority})
 	}
 	for day := 0; day < 8; day++ {
 		date := now.AddDate(0, 0, day)

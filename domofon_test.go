@@ -89,7 +89,12 @@ func TestPresenceFixedScheduleCalendarAndManual(t *testing.T) {
 	}
 	check("away", now.Add(5*time.Hour).Unix())
 	execTestSQL(t, a, `INSERT INTO events(user_id,title,start,end,status) VALUES(1,'W domu',?,?,'home')`, now.Add(-time.Hour).Unix(), now.Add(time.Hour).Unix())
+	execTestSQL(t, a, `INSERT INTO events(user_id,title,start,end,status) VALUES(1,'Wyjście',?,?,'away')`, now.Add(-time.Hour).Unix(), now.Add(time.Hour).Unix())
 	check("home", 0)
+	state := apiRequest(a, "GET", "/api/state", "", 1)
+	if state.Code != 200 || !strings.Contains(state.Body.String(), `"status":"home","title":"W domu"`) {
+		t.Fatal(state.Code, state.Body)
+	}
 	execTestSQL(t, a, `UPDATE users SET presence='away',presence_at=? WHERE id=1`, now.Unix())
 	check("away", 0)
 }
