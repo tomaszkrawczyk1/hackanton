@@ -81,6 +81,7 @@ export function useGuardDemo(
   const pending = useRef<Promise<unknown> | null>(null);
   const restoreRef = useRef(restoreDelay);
   const [runDeadline, setRunDeadline] = useState(storedRun);
+  const guestAdded = useRef(false); // the guest scenario added its own guest device
 
   const rememberRestore = useCallback((delay: number | null) => {
     restoreRef.current = delay;
@@ -105,6 +106,14 @@ export function useGuardDemo(
       onToast(err instanceof ApiError ? err.message : 'Nie udało się przywrócić czasu odliczania.', 'error');
     }
   }, [onToast, rememberRestore]);
+
+  // Removes the guest device the guest scenario added, so it does not stay after the show.
+  const removeGuest = useCallback(async () => {
+    if (!guestAdded.current) return;
+    guestAdded.current = false;
+    const added = (await api.getState()).guard.devices.filter((d) => !d.trusted && d.name === GUEST_NAME).pop();
+    if (added) await api.deleteGuardDevice(added.id);
+  }, []);
 
   const start = useCallback(
     (scenario: DemoScenario) => {
@@ -152,6 +161,7 @@ export function useGuardDemo(
         set(0, 'Przygotowuję scenę: wszyscy poza Wi-Fi, bez odliczania i alarmu.');
         let guest = guard().devices.find((d) => !d.trusted);
         if (scenario === 'guest' && !guest) {
+          guestAdded.current = true;
           await act(() => api.addGuardDevice(GUEST_NAME));
           guest = (await waitFor((s) => s.guard.devices.some((d) => !d.trusted), 3000)).guard.devices.find((d) => !d.trusted);
         }
@@ -207,6 +217,7 @@ export function useGuardDemo(
           // A failed scenario must not leave a countdown that turns into a real alarm.
           try {
             if (failed && (await api.getState()).guard.status === 'counting') await api.resetGuard();
+            await removeGuest();
           } catch (err) {
             onToast(err instanceof ApiError ? err.message : 'Nie udało się wyzerować symulacji.', 'error');
           }
@@ -216,7 +227,7 @@ export function useGuardDemo(
           setActive(false);
         });
     },
-    [onRefresh, onToast, restoreNow, rememberRestore, markRun, shortTime]
+    [onRefresh, onToast, restoreNow, rememberRestore, markRun, removeGuest, shortTime]
   );
 
   // Stops the steps and leaves a clean simulation, so no countdown is left to turn into an alarm.
@@ -233,6 +244,7 @@ export function useGuardDemo(
     try {
       await pending.current?.catch(() => undefined);
       await api.resetGuard();
+      await removeGuest();
       markRun(0);
       await restoreNow();
       await onRefresh();
@@ -243,7 +255,7 @@ export function useGuardDemo(
       token.current = null;
       setActive(false);
     }
-  }, [onRefresh, onToast, restoreNow, markRun]);
+  }, [onRefresh, onToast, restoreNow, markRun, removeGuest]);
 
   const restore = useCallback(async () => {
     await restoreNow();
