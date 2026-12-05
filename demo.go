@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"time"
 )
@@ -72,7 +73,30 @@ func (a *app) loadDemo(w http.ResponseWriter, r *http.Request, u *user) (any, er
 		ins("INSERT INTO events(user_id,title,start,end,demo) VALUES(?,'Praca',?,?,1)", kuba, at(i, 12), at(i, 20))
 	}
 	ins("INSERT INTO shopping(name,price,reason,demo) VALUES('Masło',749,'skończyło się',1)")
-	ins("INSERT INTO guard_devices(name,demo) VALUES('Pani Ania (sprzątanie)',1),('Babcia Halina',1)")
+	ania := ins("INSERT INTO guard_devices(name,demo) VALUES('Pani Ania (sprzątanie)',1)")
+	ins("INSERT INTO guard_devices(name,demo) VALUES('Babcia Halina',1)")
+	// Ola is home; connecting her phone during a countdown would skip its checks, so then she stays away.
+	olaPhone := ins(`INSERT INTO guard_devices(user_id,connected,demo) VALUES(?,
+		coalesce((SELECT value FROM settings WHERE key='guard_status'),'idle')<>'counting',1)`, ola)
+	kubaPhone := ins("INSERT INTO guard_devices(user_id,demo) VALUES(?,1)", kuba)
+	var delay string
+	tx.QueryRow("SELECT value FROM settings WHERE key='guard_delay'").Scan(&delay)
+	countdown := fmt.Sprintf("Wejście, nikogo z domowników nie ma. Odliczanie %d s.", guardDelay(delay))
+	ago := func(min int) int64 { return a.now().Add(-time.Duration(min) * time.Minute).Unix() }
+	for _, e := range []struct {
+		kind, text string
+		min        int
+		device     any
+	}{
+		{"wifi", "Telefon: Kuba (demo) rozłącza się z Wi-Fi.", 300, kubaPhone},
+		{"countdown", countdown, 240, nil},
+		{"guest", "Gość: Pani Ania (sprzątanie). Odliczanie przerwane, bez alarmu.", 240, ania},
+		{"wifi", "Pani Ania (sprzątanie) rozłącza się z Wi-Fi.", 120, ania},
+		{"countdown", countdown, 50, nil},
+		{"ok", "Telefon: Ola (demo) w domu. Odliczanie przerwane.", 50, olaPhone},
+	} {
+		ins("INSERT INTO guard_log(kind,text,created,device_id,demo) VALUES(?,?,?,?,1)", e.kind, e.text, ago(e.min), e.device)
+	}
 	if err != nil {
 		return nil, err
 	}

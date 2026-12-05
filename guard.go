@@ -187,7 +187,7 @@ func (a *app) guardState() (map[string]any, error) {
 		FROM guard_devices d LEFT JOIN users u ON u.id=d.user_id ORDER BY d.user_id IS NULL,d.id`); err != nil {
 		return nil, err
 	}
-	out["log"], err = a.rows("SELECT id,kind,text,created,device_id,user_id FROM guard_log ORDER BY id DESC LIMIT 30")
+	out["log"], err = a.rows("SELECT id,kind,text,created,device_id,user_id FROM guard_log ORDER BY created DESC,id DESC LIMIT 30")
 	return out, err
 }
 
