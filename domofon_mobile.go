@@ -105,7 +105,7 @@ func (a *app) sendExpo(devices []map[string]any, title string) {
 		devices = devices[len(batch):]
 		payload := make([]map[string]any, 0, len(batch))
 		for _, d := range batch {
-			payload = append(payload, map[string]any{"to": d["token"], "title": title, "body": "Otwórz Domofon w aplikacji.", "data": map[string]string{"screen": "domofon"}})
+			payload = append(payload, map[string]any{"to": d["token"], "title": title, "body": "Otwórz Domofon w aplikacji.", "channelId": "domofon", "data": map[string]string{"screen": "domofon"}})
 		}
 		if err := a.sendExpoBatch(payload); err != nil {
 			log.Printf("domofon: Expo Push: %v", err)
