@@ -2,17 +2,12 @@ import { ApiError } from './api';
 import type {
   AppState,
   CalendarEvent,
-  Category,
   ChatAction,
   ChatHistoryMessage,
   DomofonVisit,
   GuardCameraConfig,
   GuardIncident,
   GuardLogKind,
-  Product,
-  ReceiptScanResult,
-  RecipesResult,
-  ShoppingSuggestResult,
 } from './types';
 
 // Dev-only mock API (tree-shaken out of production builds via import.meta.env.DEV && MODE === 'mock').
@@ -56,8 +51,6 @@ let state: AppState = {
     id: 1,
     name: 'Tomek',
     color: '#0E7490',
-    diet: '',
-    allergens: ['orzeszki ziemne'],
     ics_url: '',
     ics_error: '',
     ics_at: 0,
@@ -71,8 +64,6 @@ let state: AppState = {
       id: 1,
       name: 'Tomek',
       color: '#0E7490',
-      diet: '',
-      allergens: ['orzeszki ziemne'],
       demo: 0,
       status: 'home',
       until: 0,
@@ -83,8 +74,6 @@ let state: AppState = {
       id: 2,
       name: 'Ola',
       color: '#8A4FB0',
-      diet: 'wegetariańska',
-      allergens: ['orzechy'],
       demo: 1,
       status: 'away',
       until: unixAt(now, 0, 18, 30),
@@ -95,210 +84,11 @@ let state: AppState = {
       id: 3,
       name: 'Kuba',
       color: '#2F8F5B',
-      diet: '',
-      allergens: [],
       demo: 1,
       status: 'home',
       until: 0,
       manual: true,
       wifi: false,
-    },
-  ],
-  products: [
-    {
-      id: 1,
-      name: 'Jogurt naturalny',
-      qty: '400 g',
-      category: 'nabial',
-      price: 399,
-      receipt_id: 1,
-      expiry: addDays(now, 0),
-      estimated: 1,
-      opened: addDays(now, -2),
-      left_pct: 40,
-      owner_id: null,
-      locked: 0,
-      effective: addDays(now, 0),
-    },
-    {
-      id: 2,
-      name: 'Filet z kurczaka',
-      qty: '0,64 kg',
-      category: 'mieso',
-      price: 1490,
-      receipt_id: 1,
-      expiry: addDays(now, 1),
-      estimated: 1,
-      opened: '',
-      left_pct: 100,
-      owner_id: null,
-      locked: 0,
-      effective: addDays(now, 1),
-    },
-    {
-      id: 3,
-      name: 'Szpinak baby',
-      qty: '150 g',
-      category: 'warzywa',
-      price: 549,
-      receipt_id: 1,
-      expiry: addDays(now, -1),
-      estimated: 0,
-      opened: addDays(now, -2),
-      left_pct: 55,
-      owner_id: null,
-      locked: 0,
-      effective: addDays(now, -1),
-    },
-    {
-      id: 4,
-      name: 'Sernik z malinami',
-      qty: '1 szt.',
-      category: 'gotowe',
-      price: 1699,
-      receipt_id: 1,
-      expiry: addDays(now, 2),
-      estimated: 0,
-      opened: '',
-      left_pct: 80,
-      owner_id: 2,
-      locked: 1,
-      effective: addDays(now, 2),
-    },
-    {
-      id: 5,
-      name: 'Pomidory malinowe',
-      qty: '0,45 kg',
-      category: 'warzywa',
-      price: 630,
-      receipt_id: 1,
-      expiry: addDays(now, 3),
-      estimated: 1,
-      opened: '',
-      left_pct: 70,
-      owner_id: null,
-      locked: 0,
-      effective: addDays(now, 3),
-    },
-    {
-      id: 6,
-      name: 'Chleb żytni',
-      qty: '500 g',
-      category: 'pieczywo',
-      price: 520,
-      receipt_id: 1,
-      expiry: addDays(now, 2),
-      estimated: 1,
-      opened: addDays(now, -1),
-      left_pct: 50,
-      owner_id: null,
-      locked: 0,
-      effective: addDays(now, 2),
-    },
-    {
-      id: 7,
-      name: 'Ser gouda w plastrach',
-      qty: '150 g',
-      category: 'sery',
-      price: 649,
-      receipt_id: 1,
-      expiry: addDays(now, 12),
-      estimated: 0,
-      opened: addDays(now, -1),
-      left_pct: 60,
-      owner_id: null,
-      locked: 0,
-      effective: addDays(now, 4),
-    },
-    {
-      id: 8,
-      name: 'Mleko UHT 3,2%',
-      qty: '1 l',
-      category: 'uht',
-      price: 369,
-      receipt_id: 1,
-      expiry: addDays(now, 45),
-      estimated: 0,
-      opened: '',
-      left_pct: 100,
-      owner_id: null,
-      locked: 0,
-      effective: addDays(now, 45),
-    },
-    {
-      id: 9,
-      name: 'Jajka L z wolnego wybiegu',
-      qty: '10 szt.',
-      category: 'jajka',
-      price: 1199,
-      receipt_id: 1,
-      expiry: addDays(now, 16),
-      estimated: 1,
-      opened: '',
-      left_pct: 70,
-      owner_id: null,
-      locked: 0,
-      effective: addDays(now, 16),
-    },
-    {
-      id: 10,
-      name: 'Makaron penne',
-      qty: '500 g',
-      category: 'suche',
-      price: 449,
-      receipt_id: 1,
-      expiry: addDays(now, 240),
-      estimated: 1,
-      opened: '',
-      left_pct: 100,
-      owner_id: null,
-      locked: 0,
-      effective: addDays(now, 240),
-    },
-    {
-      id: 11,
-      name: 'Cola zero',
-      qty: '1,5 l',
-      category: 'napoje',
-      price: 699,
-      receipt_id: 1,
-      expiry: addDays(now, 90),
-      estimated: 0,
-      opened: '',
-      left_pct: 85,
-      owner_id: 3,
-      locked: 1,
-      effective: addDays(now, 90),
-    },
-    {
-      id: 12,
-      name: 'Pesto bazyliowe',
-      qty: '190 g',
-      category: 'sosy',
-      price: 899,
-      receipt_id: 1,
-      expiry: addDays(now, 20),
-      estimated: 0,
-      opened: '',
-      left_pct: 65,
-      owner_id: 1,
-      locked: 0,
-      effective: addDays(now, 20),
-    },
-    {
-      id: 13,
-      name: 'Płyn do naczyń',
-      qty: '900 ml',
-      category: 'chemia',
-      price: 749,
-      receipt_id: 1,
-      expiry: '',
-      estimated: 0,
-      opened: '',
-      left_pct: 90,
-      owner_id: null,
-      locked: 0,
-      effective: '',
     },
   ],
   events: [
@@ -309,44 +99,15 @@ let state: AppState = {
     { id: 14, user_id: 2, title: 'Zajęcia', start: unixAt(now, 2, 10, 0), end: unixAt(now, 2, 15, 0), source: 'ics' },
     { id: 15, user_id: 3, title: 'Siłownia', start: unixAt(now, 3, 18, 0), end: unixAt(now, 3, 20, 0), source: 'manual' },
   ],
-  meals: [
-    { id: 20, title: 'Makaron z pomidorami i bazylią', created: unixAt(now, 0, 13, 20), by_id: 1 },
-  ],
-  shopping: [
-    { id: 30, name: 'Masło extra 200 g', price: 749, reason: 'skończyło się', done: 0 },
-    { id: 31, name: 'Czosnek', price: 299, reason: 'do makaronu', done: 0 },
-    { id: 32, name: 'Kawa ziarnista', price: 3499, reason: 'zapas', done: 1 },
-  ],
   notifs: [
     {
       id: 40,
-      title: 'Jogurt naturalny kończy się dziś',
-      body: 'Zostało 40%. Warto dodać do koktajlu albo sosu.',
+      title: 'Domofon AI',
+      body: 'Kurier InPost pyta, o której ktoś będzie w domu.',
       created: unixAt(now, 0, 9, 15),
       read: 0,
     },
-    {
-      id: 41,
-      title: 'Tomek ugotował obiad',
-      body: 'Makaron z pomidorami i bazylią czeka w lodówce do podgrzania.',
-      created: unixAt(now, 0, 13, 25),
-      read: 0,
-    },
   ],
-  equipment: ['kuchenka', 'piekarnik', 'mikrofala', 'blender'],
-  budget: 120000,
-  spent: 48620,
-  spent_by_category: {
-    mieso: 11200,
-    warzywa: 8940,
-    nabial: 7450,
-    sery: 6200,
-    gotowe: 5490,
-    napoje: 4320,
-    pieczywo: 2890,
-    chemia: 2130,
-  },
-  wasted: 4700,
   guard: {
     status: 'idle',
     deadline: 0,
@@ -519,9 +280,7 @@ export async function mockRequest<T>(
   }
 
   if (path === 'api/me' && method === 'PATCH') {
-    const p = options.json as { diet?: string; allergens?: string[]; ics_url?: string; presence?: '' | 'home' | 'away' };
-    if (p.diet !== undefined) state.me.diet = p.diet;
-    if (p.allergens !== undefined) state.me.allergens = p.allergens;
+    const p = options.json as { ics_url?: string; presence?: '' | 'home' | 'away' };
     if (p.ics_url !== undefined) {
       state.me.ics_url = p.ics_url;
       state.me.ics_error = '';
@@ -529,8 +288,6 @@ export async function mockRequest<T>(
     }
     const meUser = state.users.find((u) => u.id === state.me.id);
     if (meUser) {
-      if (p.diet !== undefined) meUser.diet = p.diet;
-      if (p.allergens !== undefined) meUser.allergens = p.allergens;
       if (p.presence !== undefined) {
         if (p.presence === '') {
           meUser.manual = false;
@@ -546,222 +303,6 @@ export async function mockRequest<T>(
 
   if (path === 'api/me/ics' && method === 'POST') {
     return { ok: true, count: 4 } as T;
-  }
-
-  if (path === 'api/receipt/scan' && method === 'POST') {
-    await sleep(900);
-    const res: ReceiptScanResult = {
-      store: 'Biedronka',
-      date: today,
-      total: 31.46,
-      match: true,
-      items: [
-        { name: 'Kefir naturalny 400 g', qty: '400 g', price: 3.49, category: 'nabial', skip: false, expiry: addDays(now, 7) },
-        { name: 'Tofu wędzone', qty: '180 g', price: 5.99, category: 'warzywa', skip: false, expiry: addDays(now, 14) },
-        { name: 'Rukola', qty: '100 g', price: 4.99, category: 'warzywa', skip: false, expiry: addDays(now, 3) },
-        { name: 'Torba reklamówka', qty: '1 szt.', price: 0.99, category: 'inne', skip: true, expiry: '' },
-        { name: 'Ser mozzarella kulka', qty: '125 g', price: 4.99, category: 'sery', skip: false, expiry: addDays(now, 9) },
-        { name: 'Passata pomidorowa', qty: '700 g', price: 6.49, category: 'sosy', skip: false, expiry: addDays(now, 180) },
-        { name: 'Banany', qty: '0,75 kg', price: 4.52, category: 'owoce', skip: false, expiry: addDays(now, 4) },
-      ],
-    };
-    return res as T;
-  }
-
-  if (path === 'api/receipt' && method === 'POST') {
-    const body = options.json as {
-      items: {
-        name: string;
-        qty: string;
-        price: number;
-        category: Category;
-        expiry: string;
-        estimated: boolean;
-        owner_id: number | null;
-        locked: boolean;
-      }[];
-    };
-    for (const item of body.items) {
-      const priceGrosze = Math.round(item.price * 100);
-      state.products.push({
-        id: nextId++,
-        name: item.name,
-        qty: item.qty,
-        category: item.category,
-        price: priceGrosze,
-        receipt_id: 99,
-        expiry: item.expiry,
-        estimated: item.estimated ? 1 : 0,
-        opened: '',
-        left_pct: 100,
-        owner_id: item.owner_id,
-        locked: item.locked && item.owner_id ? 1 : 0,
-        effective: item.expiry,
-      });
-      state.spent += priceGrosze;
-      state.spent_by_category[item.category] = (state.spent_by_category[item.category] ?? 0) + priceGrosze;
-    }
-    return { ok: true } as T;
-  }
-
-  if (path === 'api/products' && method === 'POST') {
-    const p = options.json as {
-      name: string;
-      qty?: string;
-      category?: Category;
-      expiry?: string;
-      owner_id?: number | null;
-      locked?: boolean;
-    };
-    const cat: Category = p.category || 'inne';
-    const exp = p.expiry || (cat === 'chemia' ? '' : addDays(now, 7));
-    const prod: Product = {
-      id: nextId++,
-      name: p.name,
-      qty: p.qty ?? '',
-      category: cat,
-      price: 0,
-      receipt_id: null,
-      expiry: exp,
-      estimated: p.expiry ? 0 : 1,
-      opened: '',
-      left_pct: 100,
-      owner_id: p.owner_id ?? null,
-      locked: p.locked && p.owner_id ? 1 : 0,
-      effective: exp,
-    };
-    state.products.push(prod);
-    return { ok: true } as T;
-  }
-
-  if (path.startsWith('api/products/')) {
-    const id = Number(path.split('/')[2]);
-    const idx = state.products.findIndex((x) => x.id === id);
-    if (idx === -1) throw new ApiError(404, 'Tego produktu już nie ma.');
-    const prod = state.products[idx];
-    if (prod.locked && prod.owner_id && prod.owner_id !== state.me.id) {
-      const owner = state.users.find((u) => u.id === prod.owner_id);
-      throw new ApiError(403, `Nie ruszać! Właściciel: ${owner?.name ?? 'domownik'}.`);
-    }
-    if (method === 'DELETE') {
-      state.products.splice(idx, 1);
-      return { ok: true } as T;
-    }
-    if (method === 'PATCH') {
-      const patch = options.json as Record<string, unknown>;
-      if (typeof patch.name === 'string') prod.name = patch.name;
-      if (typeof patch.expiry === 'string') {
-        prod.expiry = patch.expiry;
-        prod.effective = patch.expiry;
-        prod.estimated = 0;
-      }
-      if (typeof patch.left_pct === 'number') {
-        prod.left_pct = patch.left_pct;
-        if (patch.left_pct === 0) state.products.splice(idx, 1);
-      }
-      if (typeof patch.opened === 'boolean') {
-        prod.opened = patch.opened ? today : '';
-      }
-      if ('owner_id' in patch) {
-        prod.owner_id = (patch.owner_id as number | null) ?? null;
-        if (prod.owner_id === null) prod.locked = 0;
-      }
-      if (typeof patch.locked === 'boolean') {
-        prod.locked = patch.locked && prod.owner_id !== null ? 1 : 0;
-      }
-      if (patch.status === 'trashed') {
-        state.wasted += Math.round((prod.price * prod.left_pct) / 100);
-      }
-      if (patch.status === 'used' || patch.status === 'trashed') {
-        state.products.splice(idx, 1);
-      }
-      return { ok: true } as T;
-    }
-  }
-
-  if (path === 'api/recipes' && method === 'POST') {
-    await sleep(600);
-    const res: RecipesResult = {
-      rejected: 1,
-      recipes: [
-        {
-          title: 'Shakshuka ze szpinakiem i pomidorami',
-          minutes: 20,
-          portions: 2,
-          uses: [
-            { id: 3, name: 'Szpinak baby' },
-            { id: 5, name: 'Pomidory malinowe' },
-            { id: 9, name: 'Jajka L z wolnego wybiegu' },
-          ],
-          missing: ['cebula', 'kmin rzymski'],
-          steps: [
-            'Pokrój pomidory w kostkę i duś na patelni z odrobiną oliwy przez 7 minut.',
-            'Dodaj szpinak baby i mieszaj, aż zwiędnie.',
-            'Zrób wgłębienia w sosie, wbij jajka, przykryj i ścinaj białko przez 5 minut.',
-            'Podaj z kromką chleba żytniego.',
-          ],
-          note: 'Bez mięsa i orzechów — odpowiednie dla Oli i Tomka.',
-        },
-        {
-          title: 'Makaron penne z kremowym sosem jogurtowo-pomidorowym',
-          minutes: 25,
-          portions: 3,
-          uses: [
-            { id: 1, name: 'Jogurt naturalny' },
-            { id: 10, name: 'Makaron penne' },
-            { id: 7, name: 'Ser gouda w plastrach' },
-          ],
-          missing: ['czosnek'],
-          steps: [
-            'Ugotuj makaron penne al dente w osolonej wodzie.',
-            'Wymieszaj jogurt naturalny z rozdrobnionym serem i odrobiną wody z makaronu.',
-            'Połącz gorący makaron z sosem poza ogniem, dopraw pieprzem.',
-          ],
-          note: '',
-        },
-      ],
-    };
-    return res as T;
-  }
-
-  if (path === 'api/dinner' && method === 'POST') {
-    return { start: unixAt(now, 1, 18) } as T;
-  }
-
-  if (path === 'api/meals' && method === 'POST') {
-    const body = options.json as { title: string; uses: { id: number; left_pct: number }[] };
-    for (const u of body.uses) {
-      const idx = state.products.findIndex((p) => p.id === u.id);
-      if (idx !== -1) {
-        if (u.left_pct <= 0) state.products.splice(idx, 1);
-        else {
-          if (u.left_pct < state.products[idx].left_pct && !state.products[idx].opened) {
-            state.products[idx].opened = today;
-          }
-          state.products[idx].left_pct = u.left_pct;
-        }
-      }
-    }
-    state.meals.unshift({
-      id: nextId++,
-      title: body.title,
-      created: Math.floor(Date.now() / 1000),
-      by_id: state.me.id,
-    });
-    return { ok: true } as T;
-  }
-
-  if (path.startsWith('api/meals/') && method === 'DELETE') {
-    const id = Number(path.split('/')[2]);
-    state.meals = state.meals.filter((m) => m.id !== id);
-    return { ok: true } as T;
-  }
-
-  if (path === 'api/settings' && method === 'PATCH') {
-    const p = options.json as { equipment?: string[]; budget?: number };
-    if (p.equipment !== undefined) state.equipment = p.equipment;
-    if (p.budget !== undefined) state.budget = p.budget;
-    return { ok: true } as T;
   }
 
   if (path === 'api/events' && method === 'POST') {
@@ -802,7 +343,7 @@ export async function mockRequest<T>(
     };
     const last = body.messages[body.messages.length - 1]?.content.toLowerCase() ?? '';
     const actions: ChatAction[] = [];
-    let reply = 'Jasne, sprawdziłem kalendarz i lodówkę. Możesz potwierdzić poniższą propozycję.';
+    let reply = 'Jasne, sprawdziłem kalendarz. Możesz potwierdzić poniższą propozycję.';
     if (last.includes('zajęc') || last.includes('nie ma') || last.includes('jutro')) {
       const tomorrow = addDays(now, 1);
       actions.push({
@@ -812,12 +353,6 @@ export async function mockRequest<T>(
         end: `${tomorrow}T16:00`,
       });
       reply = 'Wpisać jutrzejsze zajęcia od 9:00 do 16:00 do wspólnego kalendarza?';
-    } else if (last.includes('kup') || last.includes('brakuje') || last.includes('mleko')) {
-      actions.push({ type: 'shopping', name: 'Mleko owsiane' });
-      reply = 'Dodać mleko owsiane do listy zakupów?';
-    } else {
-      actions.push({ type: 'shopping', name: 'Cebula żółta' });
-      reply = 'W lodówce kończy się dziś jogurt naturalny, a szpinak jest już po terminie. Dopisać cebulę do zakupów?';
     }
     if (body.delivery === 'async') {
       const sid = body.session_id || 'default';
@@ -843,46 +378,6 @@ export async function mockRequest<T>(
     const after = Number(params.get('after') ?? '0');
     const messages = (mockChatHistories.get(sid) ?? []).filter((m) => m.id > after);
     return { messages, status: 'done' } as T;
-  }
-
-  if (path === 'api/shopping/suggest' && method === 'POST') {
-    await sleep(500);
-    const res: ShoppingSuggestResult = {
-      left: Math.max(0, state.budget - state.spent),
-      items: [
-        { name: 'Cebula żółta 1 kg', price: 399, reason: 'baza do obiadów na cały tydzień' },
-        { name: 'Oliwa z oliwek 500 ml', price: 2499, reason: 'brakuje do smażenia i sałatek' },
-        { name: 'Ryż basmati 1 kg', price: 999, reason: 'szybki dodatek do kurczaka i warzyw' },
-      ],
-    };
-    return res as T;
-  }
-
-  if (path === 'api/shopping' && method === 'POST') {
-    const body = options.json as { items: { name: string; price: number; reason: string }[] };
-    for (const it of body.items) {
-      state.shopping.push({ id: nextId++, name: it.name, price: it.price, reason: it.reason, done: 0 });
-    }
-    return { ok: true } as T;
-  }
-
-  if (path.startsWith('api/shopping/')) {
-    const id = Number(path.split('/')[2]);
-    if (method === 'PATCH') {
-      const it = state.shopping.find((s) => s.id === id);
-      if (it) it.done = (options.json as { done: boolean }).done ? 1 : 0;
-      return { ok: true } as T;
-    }
-    if (method === 'DELETE') {
-      state.shopping = state.shopping.filter((s) => s.id !== id);
-      return { ok: true } as T;
-    }
-    if (method === 'POST') {
-      const it = state.shopping.find((s) => s.id === id && s.done);
-      if (!it) throw new ApiError(404, 'Tej pozycji nie ma już wśród kupionych.');
-      state.shopping = state.shopping.filter((s) => s !== it);
-      return mockRequest<T>('api/products', { method: 'POST', json: { name: it.name } });
-    }
   }
 
   if (path === 'api/notifs/read' && method === 'POST') {

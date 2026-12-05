@@ -5,23 +5,6 @@ interface IconProps {
   className?: string;
 }
 
-export const FridgeIcon: React.FC<IconProps> = ({ size = 22, className }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
-    <line x1="5" y1="10" x2="19" y2="10" />
-    <line x1="15.5" y1="5.5" x2="15.5" y2="7.5" />
-    <line x1="15.5" y1="13" x2="15.5" y2="16.5" />
-  </svg>
-);
-
-export const ChefIcon: React.FC<IconProps> = ({ size = 22, className }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <path d="M6 14v4.5A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V14" />
-    <path d="M6 14a4 4 0 0 1-.8-7.92A4.5 4.5 0 0 1 12 4a4.5 4.5 0 0 1 6.8 2.08A4 4 0 0 1 18 14H6Z" />
-    <line x1="9.5" y1="17" x2="14.5" y2="17" />
-  </svg>
-);
-
 export const HomeIcon: React.FC<IconProps> = ({ size = 22, className }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
     <path d="M3.5 10.5 12 3.5l8.5 7" />
@@ -47,13 +30,6 @@ export const ChevronLeftIcon: React.FC<IconProps> = ({ size = 18, className }) =
 export const ChevronRightIcon: React.FC<IconProps> = ({ size = 18, className }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
     <path d="m9.5 6 6 6-6 6" />
-  </svg>
-);
-
-export const ShoppingIcon: React.FC<IconProps> = ({ size = 22, className }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-    <path d="M6 7.5h12l-1 12a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5l-1-12Z" />
-    <path d="M9 7.5V6a3 3 0 0 1 6 0v1.5" />
   </svg>
 );
 
@@ -181,101 +157,3 @@ export const ResetIcon: React.FC<IconProps> = ({ size = 16, className }) => (
   </svg>
 );
 
-export const EquipmentSvg: React.FC<{ id: string; size?: number }> = ({ id, size = 24 }) => {
-  switch (id) {
-    case 'kuchenka':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="2.5" />
-          <circle cx="8.5" cy="9.5" r="2.2" />
-          <circle cx="15.5" cy="9.5" r="2.2" />
-          <circle cx="8.5" cy="15.5" r="1.6" />
-          <circle cx="15.5" cy="15.5" r="1.6" />
-        </svg>
-      );
-    case 'piekarnik':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3.5" y="3.5" width="17" height="17" rx="2.5" />
-          <line x1="3.5" y1="8" x2="20.5" y2="8" />
-          <circle cx="8" cy="5.8" r="0.8" fill="currentColor" />
-          <circle cx="12" cy="5.8" r="0.8" fill="currentColor" />
-          <circle cx="16" cy="5.8" r="0.8" fill="currentColor" />
-          <rect x="6.5" y="10.5" width="11" height="7" rx="1.2" />
-        </svg>
-      );
-    case 'mikrofala':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="2.5" y="5.5" width="19" height="13" rx="2" />
-          <rect x="5" y="8" width="10.5" height="8" rx="1" />
-          <line x1="18" y1="9" x2="18" y2="11" />
-          <circle cx="18" cy="14.5" r="1" />
-        </svg>
-      );
-    case 'airfryer':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6.5 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
-          <line x1="4.5" y1="12" x2="19.5" y2="12" />
-          <path d="M9.5 15.5h5" />
-          <circle cx="12" cy="8" r="1.5" />
-        </svg>
-      );
-    case 'blender':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M7.5 4h9l-1.5 10h-6L7.5 4Z" />
-          <path d="M16.5 6.5h2a1.5 1.5 0 0 1 0 3h-2" />
-          <rect x="7" y="14" width="10" height="6" rx="1.5" />
-          <circle cx="12" cy="17" r="1" fill="currentColor" />
-        </svg>
-      );
-    case 'toster':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 10a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v7.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 17.5V10Z" />
-          <line x1="9" y1="6" x2="9" y2="3.5" />
-          <line x1="15" y1="6" x2="15" y2="3.5" />
-          <line x1="19" y1="13" x2="21" y2="13" />
-        </svg>
-      );
-    case 'ryzowar':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4.5 10h15v6.5A3.5 3.5 0 0 1 16 20H8a3.5 3.5 0 0 1-3.5-3.5V10Z" />
-          <path d="M6 10a6 6 0 0 1 12 0" />
-          <line x1="10" y1="4" x2="14" y2="4" />
-          <circle cx="12" cy="15" r="1.3" />
-        </svg>
-      );
-    case 'parowar':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="5" y="13" width="14" height="6.5" rx="1.5" />
-          <rect x="6" y="7.5" width="12" height="5.5" rx="1.2" />
-          <path d="M9.5 4.5c0-1 1-1 1-2" />
-          <path d="M14.5 4.5c0-1 1-1 1-2" />
-        </svg>
-      );
-    case 'grill':
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3.5" y="6" width="17" height="11" rx="2" />
-          <line x1="7" y1="9" x2="7" y2="14" />
-          <line x1="10.3" y1="9" x2="10.3" y2="14" />
-          <line x1="13.7" y1="9" x2="13.7" y2="14" />
-          <line x1="17" y1="9" x2="17" y2="14" />
-          <line x1="7" y1="19.5" x2="17" y2="19.5" />
-        </svg>
-      );
-    default:
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="4" y="8" width="16" height="11" rx="2.5" />
-          <path d="M7 8V6.5A2.5 2.5 0 0 1 9.5 4h5A2.5 2.5 0 0 1 17 6.5V8" />
-          <line x1="8.5" y1="13.5" x2="15.5" y2="13.5" />
-        </svg>
-      );
-  }
-};

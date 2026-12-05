@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
-import { ALLERGENS } from '../constants';
 import { formatDateTimeShort, urlBase64ToUint8Array, userInitial } from '../format';
 import { inviteLink } from '../invite';
 import type { AppState } from '../types';
@@ -23,10 +22,7 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
   onLogout,
   onToast,
 }) => {
-  const [diet, setDiet] = useState(state.me.diet);
-  const [allergens, setAllergens] = useState<string[]>(state.me.allergens);
   const [icsUrl, setIcsUrl] = useState(state.me.ics_url);
-  const [savingDiet, setSavingDiet] = useState(false);
   const [savingIcs, setSavingIcs] = useState(false);
   const [uploadingIcs, setUploadingIcs] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
@@ -37,32 +33,12 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
   // Fill the form only when the sheet opens: a state refresh while it is open must not wipe what is typed.
   useEffect(() => {
     if (open) {
-      setDiet(state.me.diet);
-      setAllergens(state.me.allergens);
       setIcsUrl(state.me.ics_url);
     }
   }, [open]);
 
   const feedFullUrl = new URL(state.me.feed, window.location.href).href;
   const hasDemo = state.users.some((u) => u.demo === 1);
-
-  function toggleAllergen(a: string) {
-    setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
-  }
-
-  async function saveProfile(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingDiet(true);
-    try {
-      await api.patchMe({ diet: diet.trim(), allergens });
-      await onRefresh();
-      onToast('Zapisano dietę i alergeny.');
-    } catch (err) {
-      onToast(err instanceof ApiError ? err.message : 'Nie udało się zapisać profilu.', 'error');
-    } finally {
-      setSavingDiet(false);
-    }
-  }
 
   async function saveIcsLink(e: React.FormEvent) {
     e.preventDefault();
@@ -164,45 +140,9 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
         </span>
         <div>
           <div className="profile-name">{state.me.name}</div>
-          <div className="hint-text">Twój magnes w lodówce i kalendarzu</div>
+          <div className="hint-text">Twój profil domownika</div>
         </div>
       </div>
-
-      <form className="profile-section" onSubmit={saveProfile}>
-        <h3 className="profile-section-title">Dieta i alergeny</h3>
-        <div className="form-group">
-          <label htmlFor="prof-diet">Dieta lub preferencje</label>
-          <input
-            id="prof-diet"
-            type="text"
-            placeholder="np. wegetariańska, bez laktozy, mniej ostro"
-            value={diet}
-            onChange={(e) => setDiet(e.target.value)}
-          />
-        </div>
-        <div className="form-group">
-          <label>Alergeny (Kucharz odrzuca przepisy z tymi składnikami)</label>
-          <div className="chip-row">
-            {ALLERGENS.map((a) => {
-              const active = allergens.includes(a);
-              return (
-                <button
-                  key={a}
-                  type="button"
-                  className={`chip${active ? ' chip--active' : ''}`}
-                  onClick={() => toggleAllergen(a)}
-                  aria-pressed={active}
-                >
-                  {a}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <button type="submit" className="btn btn--primary btn--sm" disabled={savingDiet}>
-          {savingDiet ? 'Zapisywanie…' : 'Zapisz dietę i alergeny'}
-        </button>
-      </form>
 
       <div className="profile-section">
         <h3 className="profile-section-title">Kalendarz iCal</h3>
