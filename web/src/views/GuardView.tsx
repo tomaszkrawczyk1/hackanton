@@ -249,7 +249,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, on
                           disabled={locked}
                           onClick={() => run(`del${d.id}`, () => api.deleteGuardDevice(d.id), 'Usunięto urządzenie gościa.')}
                         >
-                          <TrashIcon size={17} />
+                          <TrashIcon size={15} />
                         </button>
                       )}
                     </div>
@@ -268,7 +268,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, on
                 onChange={(e) => setGuestName(e.target.value)}
               />
               <button type="submit" className="btn btn--secondary" disabled={locked || guestName.trim().length < 2}>
-                <PlusIcon size={16} />
+                <PlusIcon size={18} />
                 <span>Dodaj</span>
               </button>
             </form>
