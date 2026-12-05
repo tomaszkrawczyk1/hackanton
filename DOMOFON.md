@@ -135,3 +135,18 @@ Smoke na lokalnym profilu Hermes użył DeepSeek przez bramkę i MCP HTTP Go. Zd
 Na srv uruchom `~/.env/bin/python ~/sandbox/domownik-spikes/demo/start.py` i otwórz `http://127.0.0.1:18830/`. Skrypt uruchamia kopię bazy demo i osobny profil Hermes przez lokalną bramkę. Dla kamery włącz detekcję i przygotuj nagrania z `~/sandbox/domownik-spikes/demo/`. `alarm.mp4` pokazuje odliczanie i alarm, `gest.mp4` pokazuje wyciszenie po geście. W czacie poproś o zapisanie kuriera z instrukcją dla paczki. Po pokazie zakończ skrypt przez Ctrl+C.
 
 QA potwierdziło WARNING po około 31 s i ALARM po około 41 s, wyciszenie przez symulowane Wi-Fi i świeżą próbkę GPS oraz gest przed i w trakcie WARNING. Przy odciętym PC działa komunikat o niedostępności, a klip jest lokalny. Hermes odnotował alarm, a w czacie zapisał oczekiwanego gościa i odpowiedział przez `answer()`. Natywne geofence w tle i Expo Push wymagają próby na telefonie. Do pokazu używaj sprawdzonego nagrania z powodu ograniczonej skuteczności detekcji. Wyniki i dowody są w `~/sandbox/domownik-qa/guard-stage/WYNIKI.md`.
+
+## Demo z laptopa
+
+Połącz laptop z Tailscale i otwórz [Domownika](http://100.124.70.68:18830/), [panel gościa domofonu](http://100.124.70.68:18830/#domofon-gosc) albo [Expo web](http://100.124.70.68:18832/). Konto kopii demonstracyjnej to `Marta` z hasłem `demo-local-domofon-qa`. Na adresie HTTP przeglądarka może blokować mikrofon i kamerę. W panelu gościa wybierz „Tryb tekstowy”, a w Strażniku „Plik wideo/obraz”.
+
+Logi i restart na srv
+
+```sh
+ssh srv -t tmux attach -t domofon
+ssh srv 'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart domofon-demo.service'
+```
+
+Sesja ma okna `go`, `hermes`, `tailscale` i `wave`. Jednostka użytkownika `domofon-demo.service` jest włączona w autostarcie, a `Linger=yes`. Go i Hermes nasłuchują na loopback. Na adresie Tailscale działa proxy, które blokuje `/internal/*`. MCP na loopback dodatkowo wymaga tokenu.
+
+Binarka i eksport Expo są w `~/sandbox/domownik-spikes/demo/tailscale/`. Po aktualizacji kodu zbuduj Vite i Go w `~/sandbox/domownik`, zapisz binarkę do `~/sandbox/domownik-spikes/demo/tailscale/domownik` i zrestartuj jednostkę. Przy aktualizacji Expo użyj `EXPO_PUBLIC_API_URL=http://100.124.70.68:18832 EXPO_PUBLIC_USE_MOCK=0` i wyeksportuj do katalogu `expo` obok binarki.
