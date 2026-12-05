@@ -35,6 +35,9 @@ export default function ChatScreen() {
   const [applyingKey, setApplyingKey] = useState<string | null>(null);
   const [questionDrafts, setQuestionDrafts] = useState<Record<number, string>>({});
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const sessionIdRef = useRef(
+    `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
 
   const pendingQuestions = (domofon?.requests ?? []).filter(
     (r) => r.kind === 'question' && r.decision === ''
@@ -52,7 +55,7 @@ export default function ChatScreen() {
 
     try {
       const payload = next.slice(-10).map((m) => ({ role: m.role, content: m.content }));
-      const res = await api.chat(payload);
+      const res = await api.chat(payload, sessionIdRef.current);
       const botMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
