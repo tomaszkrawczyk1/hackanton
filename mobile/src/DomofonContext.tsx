@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
 import { api, ApiError, configureApi, DEFAULT_BASE_URL, domofonEventsWsUrl, ENV_MOCK_DEFAULT } from './api';
 import { registerExpoPushToken } from './push';
 import { getStoredBaseUrl, getStoredToken, setStoredBaseUrl, setStoredToken } from './storage';
@@ -201,6 +203,35 @@ export const DomofonProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (ws) ws.close();
     };
   }, [loggedIn, mockMode, token, refreshAll]);
+
+  useEffect(() => {
+    if (!loggedIn || Platform.OS === 'web') return;
+    const handleResponse = (response: Notifications.NotificationResponse | null) => {
+      const data = response?.notification?.request?.content?.data as
+        | { screen?: string; incident_id?: number | string }
+        | undefined;
+      if (data?.screen === 'guard') {
+        if (data.incident_id != null) {
+          router.push({ pathname: '/(tabs)/guard', params: { incident_id: String(data.incident_id) } });
+        } else {
+          router.push('/(tabs)/guard');
+        }
+      }
+    };
+
+    if (typeof Notifications.getLastNotificationResponseAsync === 'function') {
+      void Notifications.getLastNotificationResponseAsync().then(handleResponse).catch(() => undefined);
+    }
+
+    const sub =
+      typeof Notifications.addNotificationResponseReceivedListener === 'function'
+        ? Notifications.addNotificationResponseReceivedListener(handleResponse)
+        : null;
+
+    return () => {
+      sub?.remove();
+    };
+  }, [loggedIn]);
 
   const pendingCount = useMemo(
     () => (domofon?.requests ?? []).filter((r) => r.decision === '').length,
