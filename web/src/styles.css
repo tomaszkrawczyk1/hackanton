@@ -470,8 +470,13 @@ p {
   border-radius: 10px;
 }
 
+/* Every page keeps 20px between its header and the first card. */
 .page-head {
-  margin-bottom: 18px;
+  margin-bottom: 20px;
+}
+
+.view-calm > .page-head {
+  margin-bottom: 0;
 }
 
 .page-head--row {
@@ -620,7 +625,7 @@ p {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .fridge-actions {
@@ -1476,10 +1481,11 @@ p {
 
 /* --- Chat --- */
 
+/* Fills the screen between the top bar (57px), the bottom bar (66px) and the page padding (44px). */
 .view-chat {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 156px);
+  height: calc(100dvh - 167px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   min-height: 400px;
 }
 
@@ -1503,7 +1509,7 @@ p {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 16px;
 }
 
 .chat-empty .empty-desc {
