@@ -30,6 +30,7 @@ import {
   type HomeZone,
 } from '../../src/storage';
 import { COLORS, RADIUS } from '../../src/theme';
+import { resolveMobileVariant } from '../../src/variants/registry';
 import type { GuardCameraConfig, GuardIncident } from '../../src/types';
 
 function formatUnix(sec: number): string {
@@ -45,7 +46,13 @@ function clamp01(v: number): number {
   return Math.max(0.05, Math.min(1, Math.round(v * 20) / 20));
 }
 
-export default function GuardScreen() {
+export default function GuardScreenEntry() {
+  const Custom = resolveMobileVariant()?.GuardScreen;
+  if (Custom) return <Custom />;
+  return <GuardScreen />;
+}
+
+function GuardScreen() {
   const { guardIncidents, guardCamera, mockMode, refreshAll, showToast } = useDomofon();
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);

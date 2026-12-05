@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
 import { useDomofon } from '../../src/DomofonContext';
 import { COLORS, RADIUS } from '../../src/theme';
+import { resolveMobileVariant } from '../../src/variants/registry';
 import type { ChatAction, ChatMessage, DomofonRequest } from '../../src/types';
 
 const EXAMPLES = [
@@ -27,7 +28,13 @@ const QUICK_REPLIES = [
   'Zaraz schodzę',
 ];
 
-export default function ChatScreen() {
+export default function ChatScreenEntry() {
+  const Custom = resolveMobileVariant()?.ChatScreen;
+  if (Custom) return <Custom />;
+  return <ChatScreen />;
+}
+
+function ChatScreen() {
   const { domofon, lastAgentAnswer, refreshAll, showToast } = useDomofon();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');

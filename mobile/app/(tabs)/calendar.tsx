@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
 import { useDomofon } from '../../src/DomofonContext';
 import { COLORS, RADIUS } from '../../src/theme';
+import { resolveMobileVariant } from '../../src/variants/registry';
 
 const WEEKDAYS = [
   { id: 1, label: 'Poniedziałek', short: 'Pon' },
@@ -40,7 +41,13 @@ function fmtDateTime(sec: number): string {
   });
 }
 
-export default function CalendarScreen() {
+export default function CalendarScreenEntry() {
+  const Custom = resolveMobileVariant()?.CalendarScreen;
+  if (Custom) return <Custom />;
+  return <CalendarScreen />;
+}
+
+function CalendarScreen() {
   const { appState, domofon, refreshAll, showToast } = useDomofon();
   const [refreshing, setRefreshing] = useState(false);
   const [eventModal, setEventModal] = useState(false);
