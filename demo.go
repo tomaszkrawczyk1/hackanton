@@ -39,6 +39,27 @@ func (a *app) loadDemo(w http.ResponseWriter, r *http.Request, u *user) (any, er
 	}
 	ola := newUser("Ola (demo)", "#8a4fb0", "wegetariańska", `["orzechy"]`)
 	kuba := newUser("Kuba (demo)", "#2f8f5b", "", `[]`)
+	zosia := newUser("Zosia (demo)", "#d4608a", "", `[]`)
+	for weekday := 1; weekday <= 5; weekday++ {
+		for _, slot := range []struct {
+			id                int64
+			start, end, title string
+		}{
+			{ola, "08:00", "16:30", "Praca"},
+			{kuba, "09:00", "17:30", "Praca"},
+			{zosia, "08:00", "15:00", "Plan lekcji"},
+		} {
+			ins("INSERT INTO fixed_schedules(user_id,weekday,start,end,title,status,demo) VALUES(?,?,?,?,?,'away',1)",
+				slot.id, weekday, slot.start, slot.end, slot.title)
+		}
+	}
+	for _, visitor := range []struct{ name, purpose, action, instructions string }{
+		{"InPost", "Dostawa paczki", "leave_package", "Proszę zostawić paczkę przy drzwiach."},
+		{"Koleżanki Zosi", "Spotkanie z Zosią", "open", "Zosia na was czeka."},
+	} {
+		ins("INSERT INTO expected_visitors(user_id,name,purpose,start,end,action,instructions,demo) VALUES(?,?,?,?,?,?,?,1)",
+			u.ID, visitor.name, visitor.purpose, now.Unix(), now.Add(24*time.Hour).Unix(), visitor.action, visitor.instructions)
+	}
 	rec := ins("INSERT INTO receipts(store,date,user_id,demo) VALUES('Biedronka',?,?,1)", day(0), u.ID)
 	for _, p := range []struct {
 		name, qty, cat string
@@ -119,7 +140,7 @@ func deleteDemo(tx *sql.Tx) error {
 	if _, err := tx.Exec("UPDATE products SET locked=0 WHERE owner_id IN (SELECT id FROM users WHERE demo=1)"); err != nil {
 		return err
 	}
-	for _, t := range []string{"products", "receipts", "events", "meals", "shopping", "guard_log", "guard_devices", "users"} {
+	for _, t := range []string{"products", "receipts", "events", "meals", "shopping", "guard_log", "guard_devices", "fixed_schedules", "expected_visitors", "users"} {
 		if _, err := tx.Exec("DELETE FROM " + t + " WHERE demo=1"); err != nil {
 			return err
 		}

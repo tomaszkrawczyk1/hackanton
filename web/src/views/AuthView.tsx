@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api, ApiError } from '../api';
+import { api, ApiError, type DemoLoginAccount } from '../api';
 import { FridgeIcon } from '../components/Icons';
 import { clearInviteCode, readInviteCode } from '../invite';
 
@@ -14,6 +14,12 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const [accounts, setAccounts] = useState<DemoLoginAccount[]>([]);
+
+  useEffect(() => {
+    void api.demoAccounts().then(({ accounts }) => setAccounts(accounts)).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     clearInviteCode();
@@ -36,13 +42,16 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
       setError('Hasło musi mieć co najmniej 8 znaków.');
       return;
     }
+    await authenticate(() => mode === 'login'
+      ? api.login(name.trim(), password)
+      : api.join(name.trim(), password, code.trim()));
+  }
+
+  async function authenticate(action: () => Promise<unknown>) {
+    setError('');
     setBusy(true);
     try {
-      if (mode === 'login') {
-        await api.login(name.trim(), password);
-      } else {
-        await api.join(name.trim(), password, code.trim());
-      }
+      await action();
       await onSuccess();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Nie udało się zalogować.');
@@ -95,6 +104,24 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
           <div className="banner banner--danger" role="alert">
             <span>{error}</span>
           </div>
+        )}
+
+        {mode === 'login' && accounts.length > 0 && (
+          <section aria-label="Konta demo" className="stack-form">
+            <strong>Wybierz domownika</strong>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {accounts.map(({ id, name, role, color }) => (
+                <button key={id} type="button" className="btn" disabled={busy}
+                  onClick={() => void authenticate(() => api.demoLogin(id))}>
+                  <span aria-hidden="true" style={{
+                    display: 'inline-grid', placeItems: 'center', width: 26, height: 26,
+                    borderRadius: '50%', color: '#fff', background: color,
+                  }}>{name[0]}</span>
+                  <span>{name} · {role}</span>
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
         <form className="stack-form" onSubmit={handleSubmit}>

@@ -12,10 +12,12 @@ import { AuthView } from './views/AuthView';
 import { CalendarView } from './views/CalendarView';
 import { ChatView } from './views/ChatView';
 import { ChefView } from './views/ChefView';
+import { DomofonGuestView } from './views/DomofonGuestView';
 import { FridgeView } from './views/FridgeView';
 import { GuardView } from './views/GuardView';
 import { HomeView } from './views/HomeView';
 import { ShoppingView } from './views/ShoppingView';
+import { resolveWebVariant } from './variants/registry';
 
 const TABS: { id: TabId; label: string; icon: React.FC<{ size?: number }> }[] = [
   { id: 'fridge', label: 'Lodówka', icon: FridgeIcon },
@@ -33,7 +35,13 @@ function initialTab(): TabId {
   return 'fridge';
 }
 
+function isGuestHash(): boolean {
+  return window.location.hash === '#domofon-gosc';
+}
+
 export const App: React.FC = () => {
+  const activeVariant = resolveWebVariant();
+  const [guestMode, setGuestMode] = useState(isGuestHash);
   const [state, setState] = useState<AppState | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -77,6 +85,36 @@ export const App: React.FC = () => {
         setLoading(false);
       }
     }
+  }, []);
+
+  useEffect(() => {
+    if (!activeVariant) return;
+    const root = document.documentElement;
+    root.dataset.variant = activeVariant.id;
+    root.dataset.theme = activeVariant.dark ? 'dark' : 'light';
+    if (activeVariant.rootClassName) {
+      root.classList.add(activeVariant.rootClassName);
+    }
+    const entries = Object.entries(activeVariant.cssVars ?? {});
+    for (const [key, val] of entries) {
+      root.style.setProperty(key, val);
+    }
+    return () => {
+      delete root.dataset.variant;
+      delete root.dataset.theme;
+      if (activeVariant.rootClassName) {
+        root.classList.remove(activeVariant.rootClassName);
+      }
+      for (const [key] of entries) {
+        root.style.removeProperty(key);
+      }
+    };
+  }, [activeVariant]);
+
+  useEffect(() => {
+    const onHash = () => setGuestMode(isGuestHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
   useEffect(() => {
@@ -189,6 +227,22 @@ export const App: React.FC = () => {
     );
   }
 
+  const ActiveGuestView = activeVariant?.DomofonGuestView ?? DomofonGuestView;
+  const ActiveGuardView = activeVariant?.GuardView ?? GuardView;
+  const ActiveChatView = activeVariant?.ChatView ?? ChatView;
+  const ActiveHomeView = activeVariant?.HomeView ?? HomeView;
+
+  if (guestMode) {
+    return (
+      <ActiveGuestView
+        onBack={() => {
+          window.location.hash = '';
+          setGuestMode(false);
+        }}
+      />
+    );
+  }
+
   const unreadNotifs = state.notifs.filter((n) => n.read === 0).length;
   const homeCount = state.users.filter((u) => u.status === 'home').length;
   const guard = state.guard;
@@ -200,7 +254,7 @@ export const App: React.FC = () => {
   return (
     <>
       {/* While the full alarm overlay is shown, the rest of the app is out of reach for keyboard and screen readers. */}
-      <div className="app-shell" inert={alarmView === 'full'}>
+      <div className={`app-shell${activeVariant?.rootClassName ? ` ${activeVariant.rootClassName}` : ''}`} inert={alarmView === 'full'}>
         {/* Desktop sidebar rail */}
         <aside className="side-rail" aria-label="Nawigacja główna">
           <div className="rail-brand">
@@ -299,19 +353,19 @@ export const App: React.FC = () => {
               <ChefView state={state} onRefresh={refreshState} onToast={showToast} />
             </div>
             {tab === 'home' && (
-              <HomeView state={state} onRefresh={refreshState} onToast={showToast} />
+              <ActiveHomeView state={state} onRefresh={refreshState} onToast={showToast} />
             )}
             {tab === 'calendar' && (
               <CalendarView state={state} onRefresh={refreshState} onToast={showToast} />
             )}
             {tab === 'guard' && (
-              <GuardView state={state} demo={guardDemo} onRefresh={refreshState} onToast={showToast} onDismiss={dismissAlarm} />
+              <ActiveGuardView state={state} demo={guardDemo} onRefresh={refreshState} onToast={showToast} onDismiss={dismissAlarm} />
             )}
             {tab === 'shopping' && (
               <ShoppingView state={state} onRefresh={refreshState} onToast={showToast} />
             )}
             <div hidden={tab !== 'chat'}>
-              <ChatView active={tab === 'chat'} onRefresh={refreshState} onToast={showToast} />
+              <ActiveChatView active={tab === 'chat'} onRefresh={refreshState} onToast={showToast} />
             </div>
           </div>
         </main>

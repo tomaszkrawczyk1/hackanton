@@ -202,4 +202,54 @@ export interface ShoppingSuggestResult {
   left: number; // grosze
 }
 
+export type DomofonTranscriptRole = 'visitor' | 'assistant' | 'member' | 'system';
+
+export interface DomofonTranscriptEntry {
+  role: DomofonTranscriptRole;
+  text: string;
+  at: number; // unix seconds
+}
+
+export interface DomofonVisit {
+  id: number;
+  mode: 'live' | 'text';
+  name: string;
+  purpose: string;
+  created: number; // unix seconds
+  ended: number; // unix seconds, 0 if active
+  transcript: DomofonTranscriptEntry[];
+  outcome: string;
+  opened: number; // unix seconds, 0 if not opened
+}
+
+export interface ChatHistoryMessage {
+  id: number;
+  event_id?: number;
+  role: 'user' | 'assistant';
+  content: string;
+  created: number;
+  actions?: ChatAction[];
+}
+
+export interface GuardIncident {
+  id: number;
+  status: 'warning' | 'alarm' | 'cleared' | 'verify' | string;
+  opened_at: number;
+  deadline: number;
+  reason: string;
+  has_clip: boolean;
+}
+
+export interface GuardCameraRoi {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface GuardCameraConfig {
+  roi: GuardCameraRoi;
+  enabled: boolean;
+}
+
 export type TabId = 'fridge' | 'chef' | 'home' | 'calendar' | 'guard' | 'shopping' | 'chat';
