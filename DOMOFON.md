@@ -48,3 +48,8 @@ Serwer przekazuje `response.audio.delta` (pole `delta`, base64 PCM16 LE mono 24 
 Go przekazuje odpowiedź domownika do trwającej sesji jako komunikat zaufany wygenerowany przez serwer. Po zakończeniu wizyty odpowiedź zapisuje się w transkrypcie. Połączenie jest symulowane przyciskami, z opcjonalną wiadomością tekstową.
 
 Konfiguracja demo: `LLM_URL=http://127.0.0.1:8484/v1`, `LIVE_URL=ws://127.0.0.1:8484/v1/realtime`, `LIVE_MODEL=gemini-free/gemini-3.8-live`. Symulator tekstowy używa `gemini-free/flash`. `CHAT_AGENT=llm` jest domyślny. `CHAT_AGENT=hermes` używa `HERMES_URL` (domyślnie `http://127.0.0.1:8642/v1`), opcjonalnie `HERMES_KEY` i przechodzi na LLM przy błędzie.
+
+## Pytania frontendu
+
+1. **Zdalne „Otwórz drzwi” bez pending requestu**: `POST api/domofon/requests/{id}` z `decision: "open"` działa dla prośby `kind: "open"` w trakcie wizyty. Czy będzie też osobny endpoint (np. `POST api/domofon/open` lub `POST api/domofon/visits/{id}/open`) do ręcznego, zdalnego otwarcia drzwi z ekranu Domofon w dowolnym momencie (lub w trakcie aktywnej wizyty bez prośby `open`)? Na razie w mocku obsługujemy oba warianty.
+2. **Wpisy obecności w kalendarzu (`POST api/events`)**: W sekcji „Dane i zasady” jest mowa o wpisach wyraźnie oznaczonych jako obecność w domu. Czy `POST api/events` i `CalendarEvent` przyjmują/zwracają opcjonalne pole `status?: "home" | "away"` (domyślnie `"away"`)? Na razie w mocku i typach dodajemy opcjonalne `status?: "home" | "away"`.
