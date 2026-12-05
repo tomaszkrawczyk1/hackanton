@@ -100,12 +100,18 @@ export const App: React.FC = () => {
   }, [tab]);
 
   // Fetch the state right after the countdown runs out, so the alarm shows without waiting for the poll.
+  // The server loop fires the alarm up to a second after the deadline, so retry briefly while still counting.
   const guardStatus = state?.guard.status;
   const guardDeadline = state?.guard.deadline ?? 0;
   useEffect(() => {
     if (guardStatus !== 'counting') return;
-    const wait = Math.max(0, guardDeadline * 1000 - serverNow()) + 1200;
-    const id = window.setTimeout(refreshState, wait);
+    let tries = 0;
+    let id = 0;
+    const check = () => {
+      refreshState();
+      if (++tries < 8) id = window.setTimeout(check, 700);
+    };
+    id = window.setTimeout(check, Math.max(0, guardDeadline * 1000 - serverNow()) + 300);
     return () => window.clearTimeout(id);
   }, [guardStatus, guardDeadline, refreshState]);
 
