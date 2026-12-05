@@ -82,8 +82,8 @@ export const App: React.FC = () => {
 
   const guardDemo = useGuardDemo(state, refreshState, showToast);
 
-  // Show changes made by other people. Paused in the profile, where a refresh would reset the form.
-  const live = state !== null && !profileOpen;
+  // Show changes made by other people. The profile form survives refreshes, so an alarm shows there too.
+  const live = state !== null;
   useEffect(() => {
     if (!live) return;
     const refreshVisible = () => {
