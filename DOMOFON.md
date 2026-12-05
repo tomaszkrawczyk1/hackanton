@@ -56,4 +56,6 @@ Serwer przekazuje `response.audio.delta` (pole `delta`, base64 PCM16 LE mono 24 
 
 Go przekazuje odpowiedź domownika do trwającej sesji jako komunikat zaufany wygenerowany przez serwer. Po zakończeniu wizyty odpowiedź zapisuje się w transkrypcie. Połączenie jest symulowane przyciskami, z opcjonalną wiadomością tekstową.
 
-Konfiguracja demo: `LLM_URL=http://127.0.0.1:8484/v1`, `LIVE_URL=ws://127.0.0.1:8484/v1/realtime`, `LIVE_MODEL=gemini-free/gemini-3.8-live`. Symulator tekstowy używa `gemini-free/flash`. `CHAT_AGENT=llm` jest domyślny. `CHAT_AGENT=hermes` używa `HERMES_URL` (domyślnie `http://127.0.0.1:8642/v1`), opcjonalnie `HERMES_KEY` i przechodzi na LLM przy błędzie.
+Konfiguracja domyślna: `LLM_URL=http://127.0.0.1:8484/v1`, `LLM_MODEL=opencode/deepseek-v4.1-flash-1017`, `LIVE_URL=ws://127.0.0.1:8484/v1/realtime`, `LIVE_MODEL=gemini-free/gemini-3.8-live`. Tryb tekstowy i czat wysyłają `X-OpenCode-Session` per rozmowa. `CHAT_AGENT=llm` jest domyślny. `CHAT_AGENT=hermes` używa `HERMES_URL` (domyślnie `http://127.0.0.1:8642/v1`), opcjonalnie `HERMES_KEY` i przechodzi na LLM przy błędzie.
+
+Live obsługuje maksymalnie dwie sesje po 10 min. Przy limicie lub błędzie klient dostaje `{type:"domofon.fallback",mode:"text",message:string}` przed zamknięciem WS. Wyświetla komunikat i kontynuuje przez endpoint tekstowy z tym samym ID i tokenem.
