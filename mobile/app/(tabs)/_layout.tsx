@@ -21,16 +21,28 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: COLORS.surface,
           borderTopColor: COLORS.border,
-          height: 62 + insets.bottom,
+          height: 74 + insets.bottom,
+          minHeight: 74 + insets.bottom,
           paddingBottom: Math.max(10, insets.bottom + 6),
-          paddingTop: 6,
+          paddingTop: 8,
         },
         tabBarItemStyle: {
+          minHeight: 56,
           paddingVertical: 2,
+          justifyContent: 'center',
+        },
+        tabBarIconStyle: {
+          marginBottom: 2,
         },
         tabBarActiveTintColor: COLORS.accent,
         tabBarInactiveTintColor: COLORS.inkSubtle,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '700', lineHeight: 16 },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '700',
+          lineHeight: 16,
+          minHeight: 18,
+          flexShrink: 0,
+        },
         headerRight: () => (
           <View style={styles.headerRight}>
             {mockMode && (
