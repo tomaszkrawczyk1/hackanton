@@ -3,7 +3,13 @@ import { Platform } from 'react-native';
 import { api, ApiError, configureApi, DEFAULT_BASE_URL, domofonEventsWsUrl, ENV_MOCK_DEFAULT } from './api';
 import { registerExpoPushToken } from './push';
 import { getStoredBaseUrl, getStoredToken, setStoredBaseUrl, setStoredToken } from './storage';
-import type { AppState, DomofonState } from './types';
+import type { AppState, ChatHistoryMessage, DomofonState, GuardCameraConfig, GuardIncident } from './types';
+
+export interface AgentAnswerEvent {
+  session_id: string;
+  event_id: number;
+  message: ChatHistoryMessage;
+}
 
 interface DomofonContextValue {
   ready: boolean;
@@ -12,6 +18,10 @@ interface DomofonContextValue {
   baseUrl: string;
   appState: AppState | null;
   domofon: DomofonState | null;
+  guardIncidents: GuardIncident[];
+  guardCamera: GuardCameraConfig | null;
+  guardPendingCount: number;
+  lastAgentAnswer: AgentAnswerEvent | null;
   pendingCount: number;
   toast: { msg: string; tone: 'info' | 'error' } | null;
   setMockMode: (v: boolean) => void;
@@ -32,6 +42,9 @@ export const DomofonProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [token, setToken] = useState<string | null>(null);
   const [appState, setAppState] = useState<AppState | null>(null);
   const [domofon, setDomofon] = useState<DomofonState | null>(null);
+  const [guardIncidents, setGuardIncidents] = useState<GuardIncident[]>([]);
+  const [guardCamera, setGuardCamera] = useState<GuardCameraConfig | null>(null);
+  const [lastAgentAnswer, setLastAgentAnswer] = useState<AgentAnswerEvent | null>(null);
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'error' } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -46,6 +59,16 @@ export const DomofonProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const [st, dm] = await Promise.all([api.getState(), api.getDomofon()]);
       setAppState(st);
       setDomofon(dm);
+      const [incRes, camRes] = await Promise.allSettled([
+        api.getGuardIncidents(),
+        api.getGuardCamera(),
+      ]);
+      if (incRes.status === 'fulfilled') {
+        setGuardIncidents(incRes.value.incidents ?? []);
+      }
+      if (camRes.status === 'fulfilled') {
+        setGuardCamera(camRes.value);
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         await setStoredToken(null);
@@ -114,6 +137,8 @@ export const DomofonProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLoggedIn(false);
     setAppState(null);
     setDomofon(null);
+    setGuardIncidents([]);
+    setGuardCamera(null);
   }, []);
 
   // Live WS events (/api/domofon/events) + polling fallback every 2.5s
@@ -142,8 +167,29 @@ export const DomofonProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ws.onopen = () => {
         if (!closed) void refreshAll();
       };
-      ws.onmessage = () => {
-        if (!closed) void refreshAll();
+      ws.onmessage = (ev) => {
+        if (closed) return;
+        try {
+          const msg = JSON.parse(String(ev.data)) as Record<string, unknown>;
+          const type = String(msg.type ?? '');
+          if (type === 'agent.answer' && msg.message && typeof msg.session_id === 'string') {
+            setLastAgentAnswer({
+              session_id: msg.session_id,
+              event_id: Number(msg.event_id ?? 0),
+              message: msg.message as ChatHistoryMessage,
+            });
+            return;
+          }
+          if (type === 'guard.alarm' || type === 'guard.warning' || type === 'guard.verify') {
+            const reason = typeof msg.reason === 'string' && msg.reason ? msg.reason : 'Zdarzenie Strażnika';
+            showToast(type === 'guard.alarm' ? `ALARM: ${reason}` : reason, type === 'guard.alarm' ? 'error' : 'info');
+          } else if (type === 'guard.cleared') {
+            showToast('Incydent Strażnika wyciszony.');
+          }
+        } catch {
+          // ignore non-json frames
+        }
+        void refreshAll();
       };
     } catch {
       // Polling handles fallback
@@ -161,6 +207,11 @@ export const DomofonProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [domofon]
   );
 
+  const guardPendingCount = useMemo(
+    () => guardIncidents.filter((i) => i.status !== 'cleared').length,
+    [guardIncidents]
+  );
+
   return (
     <DomofonContext.Provider
       value={{
@@ -170,6 +221,10 @@ export const DomofonProvider: React.FC<{ children: React.ReactNode }> = ({ child
         baseUrl,
         appState,
         domofon,
+        guardIncidents,
+        guardCamera,
+        guardPendingCount,
+        lastAgentAnswer,
         pendingCount,
         toast,
         setMockMode: (v) => {

@@ -2,7 +2,10 @@ import type {
   AppState,
   Category,
   ChatAction,
+  ChatHistoryMessage,
   DomofonVisit,
+  GuardCameraConfig,
+  GuardIncident,
   ReceiptScanResult,
   RecipesResult,
   ShoppingSuggestResult,
@@ -22,6 +25,16 @@ export function domofonWsUrl(visitId: number, token: string): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const base = window.location.pathname.replace(/\/[^/]*$/, '/');
   return `${proto}//${window.location.host}${base}api/domofon/visits/${visitId}/live?token=${encodeURIComponent(token)}`;
+}
+
+export function domofonEventsWsUrl(): string {
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const base = window.location.pathname.replace(/\/[^/]*$/, '/');
+  return `${proto}//${window.location.host}${base}api/domofon/events`;
+}
+
+export function guardIncidentClipUrl(id: number): string {
+  return `api/guard/incidents/${id}/clip`;
 }
 
 // Server clock offset (server minus browser, ms), narrowed from the HTTP Date header of each
@@ -216,15 +229,25 @@ export const api = {
   deleteEvent: (id: number) =>
     request<{ ok: boolean }>(`api/events/${id}`, { method: 'DELETE' }),
 
-  chat: (messages: { role: 'user' | 'assistant'; content: string }[], sessionId?: string) =>
-    request<{ reply: string; actions: ChatAction[] }>('api/chat', {
+  chat: (
+    messages: { role: 'user' | 'assistant'; content: string }[],
+    sessionId?: string,
+    delivery?: 'async'
+  ) =>
+    request<{ reply?: string; actions?: ChatAction[]; event_id?: number; status?: string }>('api/chat', {
       method: 'POST',
       json: {
         messages: messages.slice(-10),
         ...(sessionId ? { session_id: sessionId } : {}),
+        ...(delivery ? { delivery } : {}),
       },
       timeoutMs: 65_000,
     }),
+
+  getChatHistory: (sessionId: string, after = 0) =>
+    request<{ messages: ChatHistoryMessage[]; status: string }>(
+      `api/chat/history?session_id=${encodeURIComponent(sessionId)}&after=${after}`
+    ),
 
   suggestShopping: () =>
     request<ShoppingSuggestResult>('api/shopping/suggest', {
@@ -271,6 +294,24 @@ export const api = {
     request<{ ok: boolean }>('api/guard', { method: 'PATCH', json: { delay } }),
 
   resetGuard: () => request<{ ok: boolean }>('api/guard/reset', { method: 'POST', json: {} }),
+
+  getGuardIncidents: () => request<{ incidents: GuardIncident[] }>('api/guard/incidents'),
+
+  confirmGuardIncident: (id: number) =>
+    request<{ ok: boolean }>(`api/guard/incidents/${id}/confirm`, { method: 'POST', json: {} }),
+
+  getGuardCamera: () => request<GuardCameraConfig>('api/guard/camera'),
+
+  putGuardCamera: (cfg: GuardCameraConfig) =>
+    request<{ ok: boolean }>('api/guard/camera', { method: 'PUT', json: cfg }),
+
+  sendGuardCameraFrame: (blob: Blob) =>
+    request<{ ok: boolean }>('api/guard/camera/frame', {
+      method: 'POST',
+      body: blob,
+      contentType: 'image/jpeg',
+      timeoutMs: 10_000,
+    }),
 
   // --- Domofon AI (panel gościa) ---
   createDomofonVisit: (mode: 'text' | 'live') =>

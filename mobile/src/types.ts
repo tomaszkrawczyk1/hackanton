@@ -127,8 +127,40 @@ export type ChatAction =
 
 export interface ChatMessage {
   id: string;
+  serverId?: number;
+  eventId?: number;
   role: 'user' | 'assistant';
   content: string;
   actions?: ChatAction[];
   appliedActions?: Record<number, 'done' | 'error'>;
+}
+
+export interface ChatHistoryMessage {
+  id: number;
+  event_id?: number;
+  role: 'user' | 'assistant';
+  content: string;
+  created: number;
+  actions?: ChatAction[];
+}
+
+export interface GuardIncident {
+  id: number;
+  status: 'warning' | 'alarm' | 'cleared' | 'verify' | string;
+  opened_at: number; // unix seconds
+  deadline: number; // unix seconds
+  reason: string;
+  has_clip: boolean;
+}
+
+export interface GuardCameraRoi {
+  x: number; // 0..1
+  y: number; // 0..1
+  width: number; // 0..1
+  height: number; // 0..1
+}
+
+export interface GuardCameraConfig {
+  roi: GuardCameraRoi;
+  enabled: boolean;
 }

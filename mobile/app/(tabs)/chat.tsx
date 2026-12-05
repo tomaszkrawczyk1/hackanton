@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -28,16 +28,81 @@ const QUICK_REPLIES = [
 ];
 
 export default function ChatScreen() {
-  const { domofon, refreshAll, showToast } = useDomofon();
+  const { domofon, lastAgentAnswer, refreshAll, showToast } = useDomofon();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [queuedEventId, setQueuedEventId] = useState<number | null>(null);
   const [applyingKey, setApplyingKey] = useState<string | null>(null);
   const [questionDrafts, setQuestionDrafts] = useState<Record<number, string>>({});
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const lastServerIdRef = useRef(0);
   const sessionIdRef = useRef(
     `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
+
+  // Receive async agent.answer from WebSocket
+  useEffect(() => {
+    if (!lastAgentAnswer || lastAgentAnswer.session_id !== sessionIdRef.current) return;
+    const msg = lastAgentAnswer.message;
+    if (msg.id <= lastServerIdRef.current) return;
+    lastServerIdRef.current = msg.id;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `a-${msg.id}`,
+        serverId: msg.id,
+        eventId: msg.event_id,
+        role: msg.role,
+        content: msg.content,
+        actions: msg.actions ?? [],
+        appliedActions: {},
+      },
+    ]);
+    setQueuedEventId(null);
+    setSending(false);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+  }, [lastAgentAnswer]);
+
+  // Poll /api/chat/history as fallback while queued
+  useEffect(() => {
+    if (queuedEventId === null) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await api.getChatHistory(sessionIdRef.current, lastServerIdRef.current);
+        if (cancelled) return;
+        const incoming = (res.messages ?? []).filter(
+          (m) => m.role === 'assistant' && m.id > lastServerIdRef.current
+        );
+        if (incoming.length > 0) {
+          lastServerIdRef.current = incoming[incoming.length - 1].id;
+          setMessages((prev) => [
+            ...prev,
+            ...incoming.map((m) => ({
+              id: `a-${m.id}`,
+              serverId: m.id,
+              eventId: m.event_id,
+              role: m.role,
+              content: m.content,
+              actions: m.actions ?? [],
+              appliedActions: {},
+            })),
+          ]);
+          setQueuedEventId(null);
+          setSending(false);
+          setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+        }
+      } catch {
+        // Keep polling on transient error
+      }
+    };
+    const id = setInterval(poll, 1200);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [queuedEventId]);
 
   const pendingQuestions = (domofon?.requests ?? []).filter(
     (r) => r.kind === 'question' && r.decision === ''
@@ -55,19 +120,25 @@ export default function ChatScreen() {
 
     try {
       const payload = next.slice(-10).map((m) => ({ role: m.role, content: m.content }));
-      const res = await api.chat(payload, sessionIdRef.current);
-      const botMsg: ChatMessage = {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        content: res.reply,
-        actions: res.actions ?? [],
-        appliedActions: {},
-      };
-      setMessages((prev) => [...prev, botMsg]);
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+      const res = await api.chat(payload, sessionIdRef.current, 'async');
+      if (res.status === 'queued' || (res.event_id && !res.reply)) {
+        setQueuedEventId(res.event_id ?? Date.now());
+      } else if (res.reply) {
+        const botMsg: ChatMessage = {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: res.reply,
+          actions: res.actions ?? [],
+          appliedActions: {},
+        };
+        setMessages((prev) => [...prev, botMsg]);
+        setSending(false);
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+      } else {
+        setSending(false);
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Nie udało się wysłać wiadomości.', 'error');
-    } finally {
       setSending(false);
     }
   }

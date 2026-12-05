@@ -4,6 +4,7 @@ import { formatDateTimeShort, toLocalDateString, userInitial } from '../format';
 import type { AppState, GuardLogKind } from '../types';
 import { formatCountdown, GuardHouse } from '../components/GuardHouse';
 import { GuardDemoPanel } from '../components/GuardDemoPanel';
+import { GuardCameraPanel } from '../components/GuardCameraPanel';
 import type { GuardDemo } from '../guardDemo';
 import {
   AlertIcon,
@@ -140,6 +141,8 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, on
       </div>
 
       <GuardDemoPanel demo={demo} delay={guard.delay} />
+
+      <GuardCameraPanel onToast={onToast} />
 
       <div className="guard-layout">
         <section className={`section-block guard-status guard-status--${guard.status}`} aria-live="polite">

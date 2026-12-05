@@ -2,10 +2,13 @@ import type {
   AppState,
   CalendarEvent,
   ChatAction,
+  ChatHistoryMessage,
   DomofonExpected,
   DomofonExpectedAction,
   DomofonSchedule,
   DomofonState,
+  GuardCameraConfig,
+  GuardIncident,
 } from './types';
 
 function addDays(base: Date, days: number): string {
@@ -24,6 +27,32 @@ function unixAt(base: Date, dayOffset: number, hour: number, minute = 0): number
 const now = new Date();
 const today = addDays(now, 0);
 let nextId = 700;
+
+let guardCameraConfig: GuardCameraConfig = {
+  roi: { x: 0.15, y: 0.2, width: 0.7, height: 0.6 },
+  enabled: true,
+};
+
+const guardIncidents: GuardIncident[] = [
+  {
+    id: 901,
+    status: 'verify',
+    opened_at: Math.floor(Date.now() / 1000) - 45,
+    deadline: Math.floor(Date.now() / 1000) + 180,
+    reason: 'Wykryto ruch w strefie ROI drzwi, a żaden domownik nie jest w domu.',
+    has_clip: true,
+  },
+  {
+    id: 900,
+    status: 'cleared',
+    opened_at: unixAt(now, -1, 19, 12),
+    deadline: unixAt(now, -1, 19, 13),
+    reason: 'Potwierdzono przez Tomka („To ja”).',
+    has_clip: false,
+  },
+];
+
+const chatHistories = new Map<string, ChatHistoryMessage[]>();
 
 const appState: AppState = {
   me: {
@@ -280,8 +309,12 @@ export async function mockRequest<T>(path: string, method = 'GET', json?: unknow
   }
 
   if (path === '/api/chat' && method === 'POST') {
-    await sleep(300);
-    const body = json as { messages: { role: string; content: string }[] };
+    await sleep(250);
+    const body = json as {
+      messages: { role: string; content: string }[];
+      session_id?: string;
+      delivery?: 'async';
+    };
     const last = body.messages[body.messages.length - 1]?.content.toLowerCase() ?? '';
     const actions: ChatAction[] = [];
     let reply = 'Sprawdziłem plan domu i ustawienia domofonu. Zatwierdź propozycję poniżej:';
@@ -329,7 +362,70 @@ export async function mockRequest<T>(path: string, method = 'GET', json?: unknow
       });
       reply = 'Wpisać tę nieobecność do wspólnego kalendarza domowników?';
     }
+
+    if (body.delivery === 'async') {
+      const eventId = nextId++;
+      const sid = body.session_id || 'default';
+      const list = chatHistories.get(sid) ?? [];
+      const msgId = nextId++;
+      list.push({
+        id: msgId,
+        event_id: eventId,
+        role: 'assistant',
+        content: reply,
+        created: Math.floor(Date.now() / 1000),
+        actions,
+      });
+      chatHistories.set(sid, list);
+      return { event_id: eventId, status: 'queued' } as T;
+    }
+
     return { reply, actions } as T;
+  }
+
+  if (path.startsWith('/api/chat/history') && method === 'GET') {
+    const query = path.split('?')[1] ?? '';
+    const params = new URLSearchParams(query);
+    const sid = params.get('session_id') ?? 'default';
+    const after = Number(params.get('after') ?? '0');
+    const list = (chatHistories.get(sid) ?? []).filter((m) => m.id > after);
+    return { messages: list, status: 'done' } as T;
+  }
+
+  if (path === '/api/guard/incidents' && method === 'GET') {
+    return { incidents: guardIncidents.map((i) => ({ ...i })) } as T;
+  }
+
+  if (path.match(/^\/api\/guard\/incidents\/\d+\/confirm$/) && method === 'POST') {
+    const id = Number(path.split('/')[4]);
+    const inc = guardIncidents.find((i) => i.id === id);
+    if (inc) {
+      inc.status = 'cleared';
+      inc.reason = `Potwierdzono przez ${appState.me.name} („To ja”).`;
+    }
+    return { ok: true } as T;
+  }
+
+  if (path === '/api/guard/camera' && method === 'GET') {
+    return { roi: { ...guardCameraConfig.roi }, enabled: guardCameraConfig.enabled } as T;
+  }
+
+  if (path === '/api/guard/camera' && method === 'PUT') {
+    const body = json as GuardCameraConfig;
+    guardCameraConfig = {
+      roi: { ...body.roi },
+      enabled: Boolean(body.enabled),
+    };
+    return { ok: true } as T;
+  }
+
+  if (path === '/api/guard/presence' && method === 'POST') {
+    const body = json as { inside: boolean; observed_at: number; accuracy: number; source: 'gps' };
+    const me = appState.users.find((u) => u.id === appState.me.id);
+    if (me) {
+      me.status = body.inside ? 'home' : 'away';
+    }
+    return { ok: true } as T;
   }
 
   if (path === '/api/domofon' && method === 'GET') {

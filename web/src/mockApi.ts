@@ -4,7 +4,10 @@ import type {
   CalendarEvent,
   Category,
   ChatAction,
+  ChatHistoryMessage,
   DomofonVisit,
+  GuardCameraConfig,
+  GuardIncident,
   GuardLogKind,
   Product,
   ReceiptScanResult,
@@ -32,6 +35,21 @@ const today = addDays(now, 0);
 let nextId = 500;
 let loggedIn = true;
 const mockVisits = new Map<number, { token: string; visit: DomofonVisit }>();
+const mockChatHistories = new Map<string, ChatHistoryMessage[]>();
+let mockCameraConfig: GuardCameraConfig = {
+  roi: { x: 0.15, y: 0.2, width: 0.7, height: 0.6 },
+  enabled: true,
+};
+const mockIncidents: GuardIncident[] = [
+  {
+    id: 901,
+    status: 'verify',
+    opened_at: Math.floor(Date.now() / 1000) - 35,
+    deadline: Math.floor(Date.now() / 1000) + 180,
+    reason: 'Wykryto ruch w strefie ROI kamery.',
+    has_clip: true,
+  },
+];
 
 let state: AppState = {
   me: {
@@ -770,7 +788,11 @@ export async function mockRequest<T>(
 
   if (path === 'api/chat' && method === 'POST') {
     await sleep(450);
-    const body = options.json as { messages: { role: string; content: string }[] };
+    const body = options.json as {
+      messages: { role: string; content: string }[];
+      session_id?: string;
+      delivery?: 'async';
+    };
     const last = body.messages[body.messages.length - 1]?.content.toLowerCase() ?? '';
     const actions: ChatAction[] = [];
     let reply = 'Jasne, sprawdziłem kalendarz i lodówkę. Możesz potwierdzić poniższą propozycję.';
@@ -790,7 +812,30 @@ export async function mockRequest<T>(
       actions.push({ type: 'shopping', name: 'Cebula żółta' });
       reply = 'W lodówce kończy się dziś jogurt naturalny, a szpinak jest już po terminie. Dopisać cebulę do zakupów?';
     }
+    if (body.delivery === 'async') {
+      const sid = body.session_id || 'default';
+      const eventId = nextId++;
+      const list = mockChatHistories.get(sid) ?? [];
+      list.push({
+        id: nextId++,
+        event_id: eventId,
+        role: 'assistant',
+        content: reply,
+        created: Math.floor(Date.now() / 1000),
+        actions,
+      });
+      mockChatHistories.set(sid, list);
+      return { event_id: eventId, status: 'queued' } as T;
+    }
     return { reply, actions } as T;
+  }
+
+  if (path.startsWith('api/chat/history') && method === 'GET') {
+    const params = new URLSearchParams(path.split('?')[1] ?? '');
+    const sid = params.get('session_id') ?? 'default';
+    const after = Number(params.get('after') ?? '0');
+    const messages = (mockChatHistories.get(sid) ?? []).filter((m) => m.id > after);
+    return { messages, status: 'done' } as T;
   }
 
   if (path === 'api/shopping/suggest' && method === 'POST') {
@@ -915,6 +960,34 @@ export async function mockRequest<T>(
       entry.visit.ended = Math.floor(Date.now() / 1000);
       if (entry.visit.outcome === 'active') entry.visit.outcome = 'ended';
     }
+    return { ok: true } as T;
+  }
+
+  if (path === 'api/guard/incidents' && method === 'GET') {
+    return { incidents: mockIncidents.map((i) => ({ ...i })) } as T;
+  }
+
+  if (path.match(/^api\/guard\/incidents\/\d+\/confirm$/) && method === 'POST') {
+    const id = Number(path.split('/')[3]);
+    const inc = mockIncidents.find((i) => i.id === id);
+    if (inc) {
+      inc.status = 'cleared';
+      inc.reason = `Potwierdzono przez ${state.me.name} („To ja”).`;
+    }
+    return { ok: true } as T;
+  }
+
+  if (path === 'api/guard/camera' && method === 'GET') {
+    return { roi: { ...mockCameraConfig.roi }, enabled: mockCameraConfig.enabled } as T;
+  }
+
+  if (path === 'api/guard/camera' && method === 'PUT') {
+    const body = options.json as GuardCameraConfig;
+    mockCameraConfig = { roi: { ...body.roi }, enabled: Boolean(body.enabled) };
+    return { ok: true } as T;
+  }
+
+  if (path === 'api/guard/camera/frame' && method === 'POST') {
     return { ok: true } as T;
   }
 
