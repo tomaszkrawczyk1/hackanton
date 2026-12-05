@@ -1481,11 +1481,11 @@ p {
 
 /* --- Chat --- */
 
-/* Fills the screen between the top bar (57px), the bottom bar (66px) and the page padding (44px). */
+/* Fills the screen between the top bar (57px), the bottom bar (64px) and the page padding (44px). */
 .view-chat {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 167px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  height: calc(100dvh - 165px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   min-height: 400px;
 }
 
