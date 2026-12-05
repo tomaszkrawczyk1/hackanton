@@ -20,7 +20,7 @@ Wartości logiczne w `state` to 0/1. Każda zmiana zwraca `{"ok":true}`, chyba �
 ```
 { me: {id,name,color,diet,allergens:string[],ics_url,ics_error,ics_at,feed:"cal/<token>.ics"},
   invite: "kod domu", vapid: "klucz publiczny Web Push", today: "RRRR-MM-DD",
-  users: [{id,name,color,diet,allergens:string[],demo, status:"home"|"away", until:unix|0, manual:bool}],
+  users: [{id,name,color,diet,allergens:string[],demo, status:"home"|"away", until:unix|0, manual:bool, wifi:bool}],
   products: [{id,name,qty,category,price,receipt_id|null,expiry,estimated,opened,left_pct,owner_id|null,locked,
               effective:"data, która obowiązuje (uwzględnia otwarcie) albo ''"}],
   events: [{id,user_id,title,start,end,source:"manual"|"chat"|"ics"}],   // cudze z ics mają title "Zajęte"
@@ -32,6 +32,8 @@ Wartości logiczne w `state` to 0/1. Każda zmiana zwraca `{"ok":true}`, chyba �
           devices: [{id,name,trusted,connected,user_id|null}],   // telefony kont (trusted=1) i urządzenia gości
           log: [{id,kind,text,created,device_id|null,user_id|null}] } }   // najnowsze 30
 ```
+Obecność (`status`): ręczny wybór z dzisiaj (`manual`) wygrywa do północy. Bez niego zaufany telefon w Wi-Fi Strażnika (`wifi`) oznacza „w domu”,
+a dopiero potem liczy się kalendarz. Rozłączony telefon niczego nie zmienia.
 Kategorie: `nabial uht sery jajka mieso ryby wedliny warzywa owoce pieczywo mrozonki suche napoje sosy slodycze gotowe chemia inne`.
 Alergeny: `gluten, mleko, jaja, orzechy, orzeszki ziemne, soja, ryby, skorupiaki, seler, gorczyca, sezam`.
 

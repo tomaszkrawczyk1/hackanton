@@ -217,7 +217,7 @@ export const ChefView: React.FC<ChefViewProps> = ({ state, onRefresh, onToast })
         </div>
 
         <button type="submit" className="btn btn--primary btn--full" disabled={loadingRecipes || findingDinner}>
-          <SparkIcon size={17} />
+          <SparkIcon size={18} />
           <span>{loadingRecipes ? 'Szukam przepisów (do 60 s)…' : 'Zaproponuj przepisy'}</span>
         </button>
         <button

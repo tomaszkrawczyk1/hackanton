@@ -299,7 +299,7 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ state, onRefresh, on
             className="quick-reason"
           />
           <button type="submit" className="btn btn--primary" disabled={addingItem}>
-            <PlusIcon size={17} />
+            <PlusIcon size={18} />
             <span>Dodaj</span>
           </button>
         </form>

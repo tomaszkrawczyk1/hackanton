@@ -15,12 +15,20 @@
   --accent-strong: #0a5870;
   --accent-soft: #e0f2f7;
 
+  /* Status tones: main for icons and fills, strong for text on the soft tint, line for borders. */
   --urgent: #c93b2b;
+  --urgent-strong: #a32a1d;
   --urgent-soft: #fdecea;
+  --urgent-line: #f4c6c0;
   --soon: #b86d10;
+  --soon-strong: #8c5207;
   --soon-soft: #fef5e7;
+  --soon-line: #f3d7ad;
   --fresh: #1f8a5b;
+  --fresh-strong: #17694a;
   --fresh-soft: #e6f6ee;
+  --neutral-soft: #edf2f6;
+  --divider: #ebf1f5;
 
   --font-sans: 'Sofia Sans Variable', 'Sofia Sans', system-ui, -apple-system, sans-serif;
   --font-cond: 'Sofia Sans Condensed Variable', 'Sofia Sans Condensed', var(--font-sans);
@@ -90,6 +98,11 @@ select:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Targets that only receive focus from code, e.g. after the alarm closes */
+[tabindex='-1']:focus {
+  outline: none;
 }
 
 input[type='checkbox'] {
@@ -255,7 +268,7 @@ p {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 6px 2px;
+  padding: 4px 2px;
   border: none;
   background: transparent;
   color: var(--ink-muted);
@@ -270,19 +283,27 @@ p {
   transform: scale(0.94);
 }
 
+/* Same active look as the desktop rail: accent text and a soft pill behind the icon */
 .bottom-tab--active {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .bottom-tab-icon {
   position: relative;
   display: inline-flex;
+  padding: 2px 14px;
+  border-radius: 999px;
+  transition: background 120ms var(--ease-out);
+}
+
+.bottom-tab--active .bottom-tab-icon {
+  background: var(--accent-soft);
 }
 
 .bottom-tab-icon .tab-dot {
   position: absolute;
-  top: -2px;
-  right: -5px;
+  top: 0;
+  right: 9px;
 }
 
 .tab-dot {
@@ -449,8 +470,13 @@ p {
   border-radius: 10px;
 }
 
+/* Every page keeps 20px between its header and the first card. */
 .page-head {
-  margin-bottom: 18px;
+  margin-bottom: 20px;
+}
+
+.view-calm > .page-head {
+  margin-bottom: 0;
 }
 
 .page-head--row {
@@ -517,7 +543,7 @@ p {
 .btn--warn {
   background: var(--urgent-soft);
   color: var(--urgent);
-  border-color: #f3c4be;
+  border-color: var(--urgent-line);
 }
 
 .btn--danger {
@@ -599,7 +625,7 @@ p {
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .fridge-actions {
@@ -885,7 +911,7 @@ p {
   justify-content: space-between;
   gap: 12px;
   padding: 11px 0;
-  border-bottom: 1px solid #ebf1f5;
+  border-bottom: 1px solid var(--divider);
 }
 
 .list-row:last-child {
@@ -1080,12 +1106,12 @@ p {
 
 .tag--have {
   background: var(--fresh-soft);
-  color: var(--fresh);
+  color: var(--fresh-strong);
 }
 
 .tag--miss {
   background: var(--soon-soft);
-  color: var(--soon);
+  color: var(--soon-strong);
 }
 
 .recipe-steps {
@@ -1156,12 +1182,33 @@ p {
 
 .status-badge--home {
   background: var(--fresh-soft);
-  color: var(--fresh);
+  color: var(--fresh-strong);
 }
 
 .status-badge--away {
-  background: #edf2f6;
+  background: var(--neutral-soft);
   color: var(--ink-muted);
+}
+
+.presence-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Wi-Fi of the person's phone, coloured like the guard's Wi-Fi switch */
+.wifi-mark {
+  display: inline-flex;
+  color: var(--border-strong);
+}
+
+.wifi-mark--on {
+  color: var(--fresh);
+}
+
+.section-note {
+  margin-top: 10px;
 }
 
 .segmented {
@@ -1199,7 +1246,7 @@ p {
 }
 
 .day-group {
-  border-top: 1px solid #ebf1f5;
+  border-top: 1px solid var(--divider);
   padding-top: 10px;
 }
 
@@ -1336,7 +1383,7 @@ p {
 .cat-bars {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid #ebf1f5;
+  border-top: 1px solid var(--divider);
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -1434,10 +1481,11 @@ p {
 
 /* --- Chat --- */
 
+/* Fills the screen between the top bar (57px), the bottom bar (64px) and the page padding (44px). */
 .view-chat {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 156px);
+  height: calc(100dvh - 165px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   min-height: 400px;
 }
 
@@ -1461,7 +1509,7 @@ p {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 16px;
 }
 
 .chat-empty .empty-desc {
@@ -1648,14 +1696,14 @@ p {
 
 .banner--danger {
   background: var(--urgent-soft);
-  color: var(--urgent);
-  border: 1px solid #f4c6c0;
+  color: var(--urgent-strong);
+  border: 1px solid var(--urgent-line);
 }
 
 .banner--warn {
   background: var(--soon-soft);
-  color: #8c5207;
-  border: 1px solid #f3d7ad;
+  color: var(--soon-strong);
+  border: 1px solid var(--soon-line);
 }
 
 .banner--info {
@@ -1690,7 +1738,7 @@ p {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--soon-soft);
-  color: var(--soon);
+  color: var(--soon-strong);
 }
 
 .detail-danger-grid {
@@ -1809,7 +1857,7 @@ p {
   top: -7px;
   right: 8px;
   background: var(--soon-soft);
-  color: var(--soon);
+  color: var(--soon-strong);
   font-family: var(--font-cond);
   font-size: 0.7rem;
   font-weight: 700;
@@ -2176,16 +2224,16 @@ p {
 
 .guard-status--counting {
   --g-main: var(--soon);
-  --g-strong: #8c5207;
+  --g-strong: var(--soon-strong);
   --g-soft: var(--soon-soft);
-  border-color: #f3d7ad;
+  border-color: var(--soon-line);
 }
 
 .guard-status--alarm {
   --g-main: var(--urgent);
-  --g-strong: #a32a1d;
+  --g-strong: var(--urgent-strong);
   --g-soft: var(--urgent-soft);
-  border-color: #f4c6c0;
+  border-color: var(--urgent-line);
   background: #fffafa;
 }
 
@@ -2541,7 +2589,7 @@ p {
 .guard-delay {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid #ebf1f5;
+  border-top: 1px solid var(--divider);
 }
 
 .guard-delay-label {
@@ -2586,7 +2634,7 @@ p {
   top: 30px;
   bottom: 0;
   width: 2px;
-  background: #ebf1f5;
+  background: var(--divider);
 }
 
 .guard-log-icon {
@@ -2597,7 +2645,7 @@ p {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: #edf2f6;
+  background: var(--neutral-soft);
   color: var(--ink-muted);
 }
 
@@ -2655,7 +2703,10 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--accent-strong);
+}
+
+.demo-head .section-heading svg {
+  color: var(--accent);
 }
 
 .demo-scenarios {
@@ -3024,6 +3075,10 @@ p {
   .eater-pill:hover:not(.eater-pill--active) {
     border-color: var(--accent);
   }
+
+  .demo-card:hover:not(:disabled) {
+    border-color: var(--d-main);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3038,7 +3093,9 @@ p {
   .tab-dot--alarm,
   .guard-status--alarm .guard-status-icon,
   .gh-wave--live,
-  .alarm-icon {
+  .alarm-icon,
+  .demo-step--now,
+  .spinner {
     animation: none !important;
   }
 

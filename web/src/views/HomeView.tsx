@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { api, ApiError } from '../api';
 import { formatTimeFromUnix, parseYMD, toLocalDateString, userInitial } from '../format';
 import type { AppState, CalendarEvent, HouseholdUser } from '../types';
-import { PlusIcon, TrashIcon } from '../components/Icons';
+import { PlusIcon, TrashIcon, WifiIcon } from '../components/Icons';
 import { Sheet } from '../components/Sheet';
 
 interface HomeViewProps {
@@ -117,16 +117,28 @@ export const HomeView: React.FC<HomeViewProps> = ({ state, onRefresh, onToast })
                       {isHome
                         ? u.manual
                           ? 'W domu · ustawione ręcznie'
-                          : 'W domu'
+                          : u.wifi
+                            ? 'W domu · telefon w Wi-Fi'
+                            : 'W domu'
                         : u.until
                           ? `Poza domem do ${formatTimeFromUnix(u.until)}`
                           : 'Poza domem'}
                     </div>
                   </div>
                 </div>
-                <span className={`status-badge status-badge--${u.status}`}>
-                  {isHome ? 'W domu' : 'Poza domem'}
-                </span>
+                <div className="presence-status">
+                  <span
+                    className={`wifi-mark${u.wifi ? ' wifi-mark--on' : ''}`}
+                    role="img"
+                    aria-label={u.wifi ? 'Telefon w Wi-Fi' : 'Telefon poza Wi-Fi'}
+                    title={u.wifi ? 'Telefon w Wi-Fi' : 'Telefon poza Wi-Fi'}
+                  >
+                    <WifiIcon size={16} />
+                  </span>
+                  <span className={`status-badge status-badge--${u.status}`}>
+                    {isHome ? 'W domu' : 'Poza domem'}
+                  </span>
+                </div>
               </div>
             );
           })}
@@ -161,6 +173,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ state, onRefresh, onToast })
             Poza domem
           </button>
         </div>
+        <p className="hint-text section-note">
+          Ręczny wybór obowiązuje do północy. Bez niego liczy się telefon w Wi-Fi Strażnika, a potem kalendarz.
+        </p>
       </section>
 
       <section className="section-block">

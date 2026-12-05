@@ -58,7 +58,27 @@ func (a *app) presence(now time.Time) (map[int64]map[string]any, error) {
 			st["status"], st["until"] = "away", max(until, end.Int64)
 		}
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// A trusted phone in the guard's Wi-Fi means home, unless presence was set by hand today.
+	// A disconnected phone changes nothing: in the simulation all phones start disconnected.
+	online, err := a.rows("SELECT user_id FROM guard_devices WHERE user_id IS NOT NULL AND connected=1")
+	if err != nil {
+		return nil, err
+	}
+	for _, st := range out {
+		st["wifi"] = false
+	}
+	for _, d := range online {
+		if st := out[dbInt(d["user_id"])]; st != nil {
+			st["wifi"] = true
+			if st["manual"] == false {
+				st["status"], st["until"] = "home", int64(0)
+			}
+		}
+	}
+	return out, nil
 }
 
 func (a *app) products() ([]map[string]any, error) {

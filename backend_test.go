@@ -290,6 +290,27 @@ func TestWarsawPresenceAcrossMidnightAndDST(t *testing.T) {
 	if err != nil || p[1]["status"] != "away" || p[1]["manual"] != false {
 		t.Fatalf("stary status: %v %v", p, err)
 	}
+	// A phone in Wi-Fi brings its owner home; a disconnected one changes nothing.
+	if err := ensurePhones(a.db); err != nil {
+		t.Fatal(err)
+	}
+	execTestSQL(t, a, "UPDATE guard_devices SET connected=1 WHERE user_id=1")
+	p, err = a.presence(now)
+	if err != nil || p[1]["status"] != "home" || p[1]["until"] != int64(0) || p[1]["wifi"] != true || p[2]["status"] != "home" || p[2]["wifi"] != false {
+		t.Fatalf("telefon w Wi-Fi: %v %v", p, err)
+	}
+	// Presence set by hand today wins over Wi-Fi.
+	execTestSQL(t, a, "UPDATE users SET presence='away',presence_at=? WHERE id=1", now.Unix())
+	p, err = a.presence(now)
+	if err != nil || p[1]["status"] != "away" || p[1]["manual"] != true || p[1]["wifi"] != true {
+		t.Fatalf("ręcznie poza domem: %v %v", p, err)
+	}
+	execTestSQL(t, a, "UPDATE users SET presence='',presence_at=0 WHERE id=1")
+	execTestSQL(t, a, "UPDATE guard_devices SET connected=0 WHERE user_id=1")
+	p, err = a.presence(now)
+	if err != nil || p[1]["status"] != "away" || p[1]["until"] != want {
+		t.Fatalf("telefon rozłączony: %v %v", p, err)
+	}
 	s, _, valid := a.eventTimes("2026-10-25T02:30", "2026-10-25T03:30")
 	if !valid || s.UTC().Hour() != 0 {
 		t.Fatalf("powtórzona godzina: %s", s)

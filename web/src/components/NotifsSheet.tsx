@@ -23,7 +23,7 @@ export const NotifsSheet: React.FC<NotifsSheetProps> = ({ open, notifs, onClose,
   }, [open, hasUnread, onRefresh]);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Powiadomienia" subtitle="Terminy ważności i ugotowane obiady">
+    <Sheet open={open} onClose={onClose} title="Powiadomienia" subtitle="Terminy ważności, obiady i Strażnik">
       {notifs.length === 0 ? (
         <div className="empty-inline">Brak powiadomień.</div>
       ) : (
