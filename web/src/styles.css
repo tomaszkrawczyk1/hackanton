@@ -1195,7 +1195,7 @@ p {
 /* Wi-Fi of the person's phone, coloured like the guard's Wi-Fi switch */
 .wifi-mark {
   display: inline-flex;
-  color: var(--ink-subtle);
+  color: var(--border-strong);
 }
 
 .wifi-mark--on {
