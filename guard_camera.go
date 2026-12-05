@@ -426,14 +426,12 @@ func (a *app) guardCameraTick(ctx context.Context) error {
 		if reason == "" {
 			reason = "Brak telefonu. Weryfikacja gestu niedostępna."
 		}
-		if err = a.guardTransition(in, "warning", reason, now+10); err != nil {
-			return err
-		}
-		a.scheduleCameraAnalysis(ctx, in)
-		return nil
+		return a.guardTransition(in, "warning", reason, now+10)
 	}
 	if now < in.Deadline {
-		a.scheduleCameraAnalysis(ctx, in)
+		if now >= in.Deadline-5 {
+			a.scheduleCameraAnalysis(ctx, in)
+		}
 		return nil
 	}
 	reason := "Brak potwierdzonej obecności telefonu."
@@ -459,10 +457,14 @@ func (a *app) scheduleCameraAnalysis(ctx context.Context, in guardIncident) {
 }
 
 func (a *app) analyzeCameraIncident(ctx context.Context, in guardIncident) {
+	firstFrame := in.Opened - 2
+	if in.Status == "warning" {
+		firstFrame = in.Deadline - 11
+	}
 	a.camera.Lock()
 	frames := make([]cameraFrame, 0, len(a.camera.frames))
 	for _, f := range a.camera.frames {
-		if f.at.Unix() >= in.Opened-2 {
+		if f.at.Unix() >= firstFrame {
 			frames = append(frames, f)
 		}
 	}
@@ -492,7 +494,11 @@ func (a *app) analyzeCameraIncident(ctx context.Context, in guardIncident) {
 			log.Printf("kamera Strażnika: kodowanie MP4 incydentu %d: %v", in.ID, err)
 		}
 		if err == nil && len(clip) > 0 && len(clip) <= 12<<20 {
-			_, _ = a.db.Exec("UPDATE guard_incidents SET clip=? WHERE id=?", clip, in.ID)
+			if in.Status == "warning" {
+				_, _ = a.db.Exec("UPDATE guard_incidents SET clip=? WHERE id=? AND clip IS NULL", clip, in.ID)
+			} else {
+				_, _ = a.db.Exec("UPDATE guard_incidents SET clip=? WHERE id=?", clip, in.ID)
+			}
 			_, _ = a.db.Exec("UPDATE guard_incidents SET clip=NULL WHERE clip IS NOT NULL AND id NOT IN (SELECT id FROM guard_incidents WHERE clip IS NOT NULL ORDER BY id DESC LIMIT 20)")
 			detectCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 			defer cancel()
