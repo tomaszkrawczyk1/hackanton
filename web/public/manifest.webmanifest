@@ -1,7 +1,7 @@
 {
   "name": "Domownik",
   "short_name": "Domownik",
-  "description": "Pilnuje lodówki, wspólnego gotowania i obecności domowników.",
+  "description": "Domofon AI, Strażnik, agent domowy i wspólny kalendarz.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
