@@ -9,6 +9,26 @@ Domownik to aplikacja do wspólnego prowadzenia domu. Łączy prosty serwer Go i
 
 [Otwórz działającego Domownika](https://dashboard.zxcvbnms.dev/)
 
+## Strażnik
+
+Strażnik pilnuje domu bez kamer. Serwer symuluje czujnik drzwi i domowe Wi-Fi. Każde konto ma jeden zaufany telefon, a domownicy mogą dopisać urządzenia gości.
+
+- Drzwi otwierają się, a w Wi-Fi nie ma żadnego telefonu domownika: rusza odliczanie (10–60 s).
+- Zaufany telefon łączy się z Wi-Fi: wszystko w porządku, odliczanie znika.
+- Łączy się urządzenie gościa: wszyscy dostają powiadomienie „Gość w domu”, bez alarmu.
+- Nikt się nie łączy: alarm na każdej zakładce i powiadomienie u wszystkich domowników, aż ktoś go wyłączy.
+
+Telefon w Wi-Fi Strażnika liczy się też jako obecność w zakładce Dom, chyba że ktoś ustawił swój status ręcznie. Rozłączony telefon niczego nie zmienia: wtedy obowiązuje kalendarz. Szczegóły API są w [API.md](API.md).
+
+### Pokaz dla jury (1 minuta)
+
+1. W profilu wybierz „Wczytaj dane przykładowe”. Na zakładce Dom widać domowników, a przy każdym ikonę Wi-Fi jego telefonu.
+2. Otwórz Strażnika, w „Tryb prezentacji” wybierz „Pokaż”, zostaw „Skrócony czas” (odliczanie 10 s).
+3. „Domownik wraca”: drzwi się otwierają, rusza odliczanie, Twój telefon łączy się z Wi-Fi i odliczanie znika. W zakładce Dom jesteś teraz „w domu · telefon w Wi-Fi”.
+4. „Wybierz inny scenariusz”, potem „Gość wchodzi”: łączy się urządzenie gościa, w dzwonku pojawia się „Gość w domu”, alarmu nie ma.
+5. „Włamanie”: nikt nie łączy się z Wi-Fi. Po 10 s na każdej zakładce wyskakuje ALARM. Pokaż go na innej zakładce, potem kliknij „Pokaż Strażnika” i „Wyłącz alarm”.
+6. Po pokazie czas odliczania wraca do poprzedniej wartości. „Reset” rozłącza wszystkie urządzenia i czyści dziennik.
+
 ## Uruchomienie lokalne
 
 Potrzebujesz Go 1.26 lub nowszego, Node.js co najmniej 22.12 z linii 22 lub nowszej wspieranej przez Vite oraz npm. Serwer Go osadza pliki statyczne w binarce, więc po sklonowaniu najpierw zbuduj frontend.
