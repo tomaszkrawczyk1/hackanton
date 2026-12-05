@@ -60,8 +60,6 @@ html.variant-v02.v02-dark {
   --fresh-soft: #123326 !important;
   --neutral-soft: #262622 !important;
   --divider: #f4f1ea !important;
-  --bg-fridge-top: #1f1f1c !important;
-  --bg-fridge-bot: #161614 !important;
   --v02-paper: #161614 !important;
   --v02-card: #1f1f1c !important;
   --v02-card-alt: #262622 !important;
@@ -2688,8 +2686,7 @@ html.variant-v02 .view-calm {
   max-width: none;
 }
 
-/* Home = week board on the left, presence rail on the right. Scoped by the week list
-   so Chef / Shopping / default Guard keep their own layout. */
+/* Home = week board on the left, presence rail on the right. */
 html.variant-v02 .view-calm:has(.week-list) {
   display: grid;
   grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);

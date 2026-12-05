@@ -3,7 +3,7 @@ import { api, ApiError, serverNow } from './api';
 import { storageGet, storageSet } from './constants';
 import { userInitial } from './format';
 import type { AppState, TabId } from './types';
-import { BellIcon, CalendarIcon, ChatIcon, ChefIcon, FridgeIcon, HomeIcon, ShieldIcon, ShoppingIcon } from './components/Icons';
+import { BellIcon, CalendarIcon, ChatIcon, HomeIcon, ShieldIcon } from './components/Icons';
 import { AlarmOverlay } from './components/AlarmOverlay';
 import { useGuardDemo } from './guardDemo';
 import { NotifsSheet } from './components/NotifsSheet';
@@ -11,28 +11,22 @@ import { ProfileSheet } from './components/ProfileSheet';
 import { AuthView } from './views/AuthView';
 import { CalendarView } from './views/CalendarView';
 import { ChatView } from './views/ChatView';
-import { ChefView } from './views/ChefView';
 import { DomofonGuestView } from './views/DomofonGuestView';
-import { FridgeView } from './views/FridgeView';
 import { GuardView } from './views/GuardView';
 import { HomeView } from './views/HomeView';
-import { ShoppingView } from './views/ShoppingView';
 import { resolveWebVariant } from './variants/registry';
 
 const TABS: { id: TabId; label: string; icon: React.FC<{ size?: number }> }[] = [
-  { id: 'fridge', label: 'Lodówka', icon: FridgeIcon },
-  { id: 'chef', label: 'Kucharz', icon: ChefIcon },
   { id: 'home', label: 'Dom', icon: HomeIcon },
   { id: 'calendar', label: 'Kalendarz', icon: CalendarIcon },
   { id: 'guard', label: 'Strażnik', icon: ShieldIcon },
-  { id: 'shopping', label: 'Zakupy', icon: ShoppingIcon },
   { id: 'chat', label: 'Czat', icon: ChatIcon },
 ];
 
 function initialTab(): TabId {
   const saved = storageGet('tab');
   if (TABS.some((t) => t.id === saved)) return saved as TabId;
-  return 'fridge';
+  return 'home';
 }
 
 function isGuestHash(): boolean {
@@ -206,7 +200,7 @@ export const App: React.FC = () => {
     return (
       <div className="boot-screen">
         <div className="spinner" aria-hidden="true" />
-        <p className="hint-text">Otwieram lodówkę…</p>
+        <p className="hint-text">Ładuję Domownika…</p>
       </div>
     );
   }
@@ -259,7 +253,7 @@ export const App: React.FC = () => {
         <aside className="side-rail" aria-label="Nawigacja główna">
           <div className="rail-brand">
             <div className="brand-mark brand-mark--sm">
-              <FridgeIcon size={20} />
+              <HomeIcon size={20} />
             </div>
             <div>
               <div className="rail-title">Domownik</div>
@@ -345,13 +339,6 @@ export const App: React.FC = () => {
             <AlarmOverlay minimized entry={alarmEntry} onDismiss={dismissAlarm} />
           )}
           <div className="main-inner">
-            {tab === 'fridge' && (
-              <FridgeView state={state} onRefresh={refreshState} onToast={showToast} />
-            )}
-            {/* Stay mounted, so AI answers survive switching tabs. */}
-            <div hidden={tab !== 'chef'}>
-              <ChefView state={state} onRefresh={refreshState} onToast={showToast} />
-            </div>
             {tab === 'home' && (
               <ActiveHomeView state={state} onRefresh={refreshState} onToast={showToast} />
             )}
@@ -360,9 +347,6 @@ export const App: React.FC = () => {
             )}
             {tab === 'guard' && (
               <ActiveGuardView state={state} demo={guardDemo} onRefresh={refreshState} onToast={showToast} onDismiss={dismissAlarm} />
-            )}
-            {tab === 'shopping' && (
-              <ShoppingView state={state} onRefresh={refreshState} onToast={showToast} />
             )}
             <div hidden={tab !== 'chat'}>
               <ActiveChatView active={tab === 'chat'} onRefresh={refreshState} onToast={showToast} />

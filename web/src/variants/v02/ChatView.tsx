@@ -114,7 +114,7 @@ export const ChatView: React.FC<Props> = (props) => {
           </div>
           <p className="v02-agent-copy">
             <SparkIcon size={18} />
-            <span>Proponuje wpisy, zakupy i odpowiedzi. Każdą zmianę potwierdzasz przyciskiem.</span>
+            <span>Proponuje wpisy w kalendarzu, gości i odpowiedzi. Każdą zmianę potwierdzasz przyciskiem.</span>
           </p>
           <div className="v02-agent-rules">
             <span>01 · NIE ZMIENIA BEZ POTWIERDZENIA</span>

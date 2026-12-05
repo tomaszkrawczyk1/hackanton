@@ -29,8 +29,6 @@ const cssVars: Record<string, string> = {
   '--fresh-soft': '#d9f7e5',
   '--neutral-soft': '#e9e4d8',
   '--divider': '#111111',
-  '--bg-fridge-top': '#fffdf7',
-  '--bg-fridge-bot': '#f4f1ea',
   '--font-sans': "'Archivo', 'Sofia Sans Variable', system-ui, sans-serif",
   '--font-cond': "'Archivo Black', 'Sofia Sans Condensed Variable', 'Sofia Sans Condensed', sans-serif",
   '--radius-sm': '0px',

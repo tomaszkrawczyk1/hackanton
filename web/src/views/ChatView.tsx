@@ -11,8 +11,8 @@ interface ChatViewProps {
 
 const EXAMPLES = [
   'Mam jutro zajęcia do 16',
-  'Dopisz mleko owsiane do zakupów',
-  'Co kończy się dziś w lodówce?',
+  'W piątek wracam o 22',
+  'Dziś wpadnie kurier InPost',
 ];
 
 export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }) => {
@@ -159,9 +159,6 @@ export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }
       } else if (action.type === 'cancel') {
         await api.deleteEvent(action.id);
         onToast(`Odwołano „${action.title}”.`);
-      } else if (action.type === 'shopping') {
-        await api.addShopping([{ name: action.name, price: 0, reason: 'z czatu' }]);
-        onToast(`Dodano „${action.name}” do zakupów.`);
       }
       setMessages((prev) =>
         prev.map((m) =>
@@ -186,17 +183,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }
         button: 'Dodaj do kalendarza',
       };
     }
-    if (a.type === 'cancel') {
-      return {
-        label: `Usuń wpis: ${a.title}`,
-        detail: 'Zniknie ze wspólnego planu',
-        button: 'Potwierdź usunięcie',
-      };
-    }
     return {
-      label: `Lista zakupów: ${a.name}`,
-      detail: 'Nowa pozycja na liście',
-      button: 'Dodaj do zakupów',
+      label: `Usuń wpis: ${a.title}`,
+      detail: 'Zniknie ze wspólnego planu',
+      button: 'Potwierdź usunięcie',
     };
   }
 
@@ -204,7 +194,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }
     <div className="view-chat">
       <div className="page-head">
         <h1 className="page-title">Czat</h1>
-        <p className="page-sub">Napisz zwykłym zdaniem — zaproponuję wpis lub zakupy</p>
+        <p className="page-sub">Napisz zwykłym zdaniem — zaproponuję wpis w kalendarzu</p>
       </div>
 
       <div className="chat-thread">
@@ -212,7 +202,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }
           <div className="chat-empty">
             <p className="empty-title">W czym pomóc w domu?</p>
             <p className="empty-desc">
-              Możesz wpisać nieobecność, odwołać wydarzenie albo dopisać coś do zakupów. Każdą zmianę potwierdzasz przyciskiem.
+              Możesz wpisać nieobecność albo odwołać wydarzenie. Każdą zmianę potwierdzasz przyciskiem.
             </p>
             <div className="chip-row">
               {EXAMPLES.map((ex) => (

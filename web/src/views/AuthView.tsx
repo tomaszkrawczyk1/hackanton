@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, ApiError, type DemoLoginAccount } from '../api';
-import { FridgeIcon } from '../components/Icons';
+import { HomeIcon } from '../components/Icons';
 import { clearInviteCode, readInviteCode } from '../invite';
 
 interface AuthViewProps {
@@ -65,11 +65,11 @@ export const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
       <div className="auth-panel">
         <div className="auth-brand">
           <div className="brand-mark">
-            <FridgeIcon size={24} />
+            <HomeIcon size={24} />
           </div>
           <div>
             <h1 className="auth-title">Domownik</h1>
-            <p className="auth-sub">Wspólna lodówka, gotowanie i plan domu</p>
+            <p className="auth-sub">Domofon AI, Strażnik, czat i plan domu</p>
           </div>
         </div>
 

@@ -1,15 +1,11 @@
 import type {
   AppState,
   CalendarEvent,
-  Category,
   ChatAction,
   ChatHistoryMessage,
   DomofonVisit,
   GuardCameraConfig,
   GuardIncident,
-  ReceiptScanResult,
-  RecipesResult,
-  ShoppingSuggestResult,
 } from './types';
 
 export class ApiError extends Error {
@@ -151,7 +147,7 @@ export const api = {
 
   logout: () => request<{ ok: boolean }>('api/logout', { method: 'POST', json: {} }),
 
-  patchMe: (patch: { diet?: string; allergens?: string[]; ics_url?: string; presence?: '' | 'home' | 'away' }) =>
+  patchMe: (patch: { ics_url?: string; presence?: '' | 'home' | 'away' }) =>
     request<{ ok: boolean }>('api/me', { method: 'PATCH', json: patch }),
 
   uploadICS: (icsContent: string) =>
@@ -160,73 +156,6 @@ export const api = {
       body: icsContent,
       contentType: 'text/calendar',
     }),
-
-  scanReceipt: (blob: Blob) =>
-    request<ReceiptScanResult>('api/receipt/scan', {
-      method: 'POST',
-      body: blob,
-      contentType: 'image/jpeg',
-      timeoutMs: 75_000,
-    }),
-
-  saveReceipt: (payload: {
-    store: string;
-    date: string;
-    items: {
-      name: string;
-      qty: string;
-      price: number;
-      category: Category;
-      expiry: string;
-      estimated: boolean;
-      owner_id: number | null;
-      locked: boolean;
-    }[];
-  }) => request<{ ok: boolean }>('api/receipt', { method: 'POST', json: payload }),
-
-  addProduct: (payload: {
-    name: string;
-    qty: string;
-    category?: Category | '';
-    expiry?: string;
-    owner_id?: number | null;
-    locked?: boolean;
-  }) => request<{ ok: boolean }>('api/products', { method: 'POST', json: payload }),
-
-  patchProduct: (
-    id: number,
-    patch: {
-      name?: string;
-      expiry?: string;
-      left_pct?: number;
-      opened?: boolean;
-      owner_id?: number | null;
-      locked?: boolean;
-      status?: 'used' | 'trashed';
-    }
-  ) => request<{ ok: boolean }>(`api/products/${id}`, { method: 'PATCH', json: patch }),
-
-  deleteProduct: (id: number) =>
-    request<{ ok: boolean }>(`api/products/${id}`, { method: 'DELETE' }),
-
-  getRecipes: (eaters: number[], wish: string, at: number) =>
-    request<RecipesResult>('api/recipes', {
-      method: 'POST',
-      json: { eaters, wish, at },
-      timeoutMs: 75_000,
-    }),
-
-  findDinner: (eaters: number[]) =>
-    request<{ start: number }>('api/dinner', { method: 'POST', json: { eaters } }),
-
-  addMeal: (title: string, uses: { id: number; left_pct: number }[]) =>
-    request<{ ok: boolean }>('api/meals', { method: 'POST', json: { title, uses } }),
-
-  deleteMeal: (id: number) =>
-    request<{ ok: boolean }>(`api/meals/${id}`, { method: 'DELETE' }),
-
-  patchSettings: (patch: { equipment?: string[]; budget?: number }) =>
-    request<{ ok: boolean }>('api/settings', { method: 'PATCH', json: patch }),
 
   addEvent: (payload: { title: string; start: string; end: string; source?: 'manual' | 'chat' }) =>
     request<{ ok: boolean }>('api/events', { method: 'POST', json: payload }),
@@ -256,25 +185,6 @@ export const api = {
     request<{ messages: ChatHistoryMessage[]; status: string }>(
       `api/chat/history?session_id=${encodeURIComponent(sessionId)}&after=${after}`
     ),
-
-  suggestShopping: () =>
-    request<ShoppingSuggestResult>('api/shopping/suggest', {
-      method: 'POST',
-      json: {},
-      timeoutMs: 65_000,
-    }),
-
-  addShopping: (items: { name: string; price: number; reason: string }[]) =>
-    request<{ ok: boolean }>('api/shopping', { method: 'POST', json: { items } }),
-
-  patchShopping: (id: number, done: boolean) =>
-    request<{ ok: boolean }>(`api/shopping/${id}`, { method: 'PATCH', json: { done } }),
-
-  deleteShopping: (id: number) =>
-    request<{ ok: boolean }>(`api/shopping/${id}`, { method: 'DELETE' }),
-
-  shoppingToFridge: (id: number) =>
-    request<{ ok: boolean }>(`api/shopping/${id}/fridge`, { method: 'POST', json: {} }),
 
   savePush: (sub: PushSubscriptionJSON) =>
     request<{ ok: boolean }>('api/push', { method: 'POST', json: sub }),

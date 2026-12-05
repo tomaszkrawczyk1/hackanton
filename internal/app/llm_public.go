@@ -1,0 +1,3 @@
+package app
+
+const publicLLMKey = "7c7dd3c69bfe296d7d7d79561eb95882121edc448b89e9ee2e30e0cce160e79f"
