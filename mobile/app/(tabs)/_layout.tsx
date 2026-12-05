@@ -7,7 +7,7 @@ import { useDomofon } from '../../src/DomofonContext';
 import { COLORS } from '../../src/theme';
 
 export default function TabsLayout() {
-  const { pendingCount, appState, mockMode, logout } = useDomofon();
+  const { pendingCount, guardPendingCount, appState, mockMode, logout } = useDomofon();
   const insets = useSafeAreaInsets();
   const homeCount = (appState?.users ?? []).filter((u) => u.status === 'home').length;
   const totalUsers = appState?.users.length ?? 0;
@@ -70,6 +70,17 @@ export default function TabsLayout() {
           tabBarBadgeStyle: { backgroundColor: COLORS.urgent, color: '#ffffff' },
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="notifications-outline" size={size} color={typeof color === 'string' ? color : COLORS.accent} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="guard"
+        options={{
+          title: 'Strażnik',
+          tabBarBadge: guardPendingCount > 0 ? guardPendingCount : undefined,
+          tabBarBadgeStyle: { backgroundColor: COLORS.urgent, color: '#ffffff' },
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="shield-checkmark-outline" size={size} color={typeof color === 'string' ? color : COLORS.accent} />
           ),
         }}
       />

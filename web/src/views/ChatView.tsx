@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { api, ApiError } from '../api';
-import type { ChatAction, ChatMessage } from '../types';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, domofonEventsWsUrl } from '../api';
+import type { ChatAction, ChatHistoryMessage, ChatMessage } from '../types';
 import { CheckIcon } from '../components/Icons';
 
 interface ChatViewProps {
@@ -20,7 +20,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [applyingKey, setApplyingKey] = useState<string | null>(null);
+  const [pendingEventId, setPendingEventId] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const lastServerIdRef = useRef<number>(0);
   const sessionIdRef = useRef(
     `web-chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
@@ -28,6 +30,81 @@ export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, sending, active]);
+
+  const appendAssistantHistoryMessage = useCallback((msg: ChatHistoryMessage) => {
+    if (msg.id > lastServerIdRef.current) {
+      lastServerIdRef.current = msg.id;
+    }
+    if (msg.role !== 'assistant') return;
+    setMessages((prev) => {
+      if (prev.some((m) => m.id === `srv-${msg.id}` || (msg.event_id && m.id === `evt-${msg.event_id}`))) {
+        return prev;
+      }
+      const nextId = msg.event_id ? `evt-${msg.event_id}` : `srv-${msg.id}`;
+      return [
+        ...prev,
+        {
+          id: nextId,
+          role: 'assistant',
+          content: msg.content,
+          actions: [],
+          appliedActions: {},
+        },
+      ];
+    });
+    setPendingEventId((cur) => (cur && msg.event_id === cur ? null : cur));
+    setSending(false);
+  }, []);
+
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(domofonEventsWsUrl());
+      ws.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data) as {
+            type?: string;
+            session_id?: string;
+            event_id?: number;
+            message?: ChatHistoryMessage;
+          };
+          if (
+            data.type === 'agent.answer' &&
+            data.session_id === sessionIdRef.current &&
+            data.message
+          ) {
+            appendAssistantHistoryMessage({
+              ...data.message,
+              event_id: data.event_id ?? data.message.event_id,
+            });
+          }
+        } catch {
+          // ignore malformed WS frames
+        }
+      };
+    } catch {
+      // polling fallback handles async responses
+    }
+    return () => ws?.close();
+  }, [appendAssistantHistoryMessage]);
+
+  useEffect(() => {
+    if (pendingEventId === null) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await api.getChatHistory(sessionIdRef.current, lastServerIdRef.current);
+        for (const msg of res.messages ?? []) {
+          appendAssistantHistoryMessage(msg);
+        }
+        if (res.status === 'idle' && (res.messages?.length ?? 0) === 0) {
+          setSending(false);
+        }
+      } catch {
+        // retry on next tick
+      }
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [pendingEventId, appendAssistantHistoryMessage]);
 
   async function sendText(text: string) {
     const clean = text.trim();
@@ -45,18 +122,24 @@ export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }
 
     try {
       const payload = nextHistory.slice(-10).map((m) => ({ role: m.role, content: m.content }));
-      const res = await api.chat(payload, sessionIdRef.current);
-      const botMsg: ChatMessage = {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        content: res.reply,
-        actions: res.actions ?? [],
-        appliedActions: {},
-      };
-      setMessages((prev) => [...prev, botMsg]);
+      const res = await api.chat(payload, sessionIdRef.current, 'async');
+      if (res.status === 'queued' && res.event_id) {
+        setPendingEventId(res.event_id);
+        return;
+      }
+      if (typeof res.reply === 'string') {
+        const botMsg: ChatMessage = {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: res.reply,
+          actions: res.actions ?? [],
+          appliedActions: {},
+        };
+        setMessages((prev) => [...prev, botMsg]);
+      }
+      setSending(false);
     } catch (err) {
       onToast(err instanceof ApiError ? err.message : 'Nie udało się wysłać wiadomości.', 'error');
-    } finally {
       setSending(false);
     }
   }

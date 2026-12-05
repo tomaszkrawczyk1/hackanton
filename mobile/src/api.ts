@@ -2,8 +2,11 @@ import { mockRequest } from './mockData';
 import type {
   AppState,
   ChatAction,
+  ChatHistoryMessage,
   DomofonExpectedAction,
   DomofonState,
+  GuardCameraConfig,
+  GuardIncident,
 } from './types';
 
 export class ApiError extends Error {
@@ -48,6 +51,15 @@ export function domofonEventsWsUrl(): string {
   const clean = config.baseUrl.replace(/\/+$/, '');
   const wsBase = clean.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
   return `${wsBase}/api/domofon/events`;
+}
+
+export function guardIncidentClipUrl(id: number): string {
+  const clean = config.baseUrl.replace(/\/+$/, '');
+  return `${clean}/api/guard/incidents/${id}/clip`;
+}
+
+export function getAuthHeaders(): Record<string, string> {
+  return config.token ? { Authorization: `Bearer ${config.token}` } : {};
 }
 
 async function request<T>(
@@ -132,13 +144,56 @@ export const api = {
   deleteEvent: (id: number) =>
     request<{ ok: boolean }>(`/api/events/${id}`, { method: 'DELETE' }),
 
-  chat: (messages: { role: 'user' | 'assistant'; content: string }[], sessionId?: string) =>
-    request<{ reply: string; actions: ChatAction[] }>('/api/chat', {
+  chat: (
+    messages: { role: 'user' | 'assistant'; content: string }[],
+    sessionId?: string,
+    delivery?: 'async'
+  ) =>
+    request<{
+      reply?: string;
+      actions?: ChatAction[];
+      event_id?: number;
+      status?: string;
+    }>('/api/chat', {
       method: 'POST',
       json: {
         messages: messages.slice(-10),
         ...(sessionId ? { session_id: sessionId } : {}),
+        ...(delivery ? { delivery } : {}),
       },
+    }),
+
+  getChatHistory: (sessionId: string, after = 0) =>
+    request<{ messages: ChatHistoryMessage[]; status: string }>(
+      `/api/chat/history?session_id=${encodeURIComponent(sessionId)}&after=${after}`
+    ),
+
+  getGuardIncidents: () =>
+    request<{ incidents: GuardIncident[] }>('/api/guard/incidents'),
+
+  confirmGuardIncident: (id: number) =>
+    request<{ ok: boolean }>(`/api/guard/incidents/${id}/confirm`, {
+      method: 'POST',
+      json: {},
+    }),
+
+  getGuardCamera: () => request<GuardCameraConfig>('/api/guard/camera'),
+
+  putGuardCamera: (cfg: GuardCameraConfig) =>
+    request<{ ok: boolean }>('/api/guard/camera', {
+      method: 'PUT',
+      json: cfg,
+    }),
+
+  postGuardPresence: (payload: {
+    inside: boolean;
+    observed_at: number;
+    accuracy: number;
+    source: 'gps';
+  }) =>
+    request<{ ok: boolean }>('/api/guard/presence', {
+      method: 'POST',
+      json: payload,
     }),
 
   getDomofon: () => request<DomofonState>('/api/domofon'),
