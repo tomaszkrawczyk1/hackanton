@@ -2,11 +2,13 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDomofon } from '../../src/DomofonContext';
 import { COLORS } from '../../src/theme';
 
 export default function TabsLayout() {
   const { pendingCount, appState, mockMode, logout } = useDomofon();
+  const insets = useSafeAreaInsets();
   const homeCount = (appState?.users ?? []).filter((u) => u.status === 'home').length;
   const totalUsers = appState?.users.length ?? 0;
 
@@ -19,13 +21,16 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: COLORS.surface,
           borderTopColor: COLORS.border,
-          height: 64,
-          paddingBottom: 8,
+          height: 62 + insets.bottom,
+          paddingBottom: Math.max(10, insets.bottom + 6),
           paddingTop: 6,
+        },
+        tabBarItemStyle: {
+          paddingVertical: 2,
         },
         tabBarActiveTintColor: COLORS.accent,
         tabBarInactiveTintColor: COLORS.inkSubtle,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '700', lineHeight: 16 },
         headerRight: () => (
           <View style={styles.headerRight}>
             {mockMode && (
