@@ -84,13 +84,13 @@ export function useGuardDemo(
   }, []);
 
   // Brings back the delay from before the presentation, unless someone changed it meanwhile.
+  // Reads the server state itself: the last refresh may predate the shortening PATCH.
   const restoreNow = useCallback(async () => {
     const delay = restoreRef.current;
     if (delay === null) return;
-    rememberRestore(null);
-    if (stateRef.current?.guard.delay !== DEMO_DELAY) return;
     try {
-      await api.patchGuard(delay);
+      if ((await api.getState()).guard.delay === DEMO_DELAY) await api.patchGuard(delay);
+      rememberRestore(null);
     } catch (err) {
       onToast(err instanceof ApiError ? err.message : 'Nie udało się przywrócić czasu odliczania.', 'error');
     }
