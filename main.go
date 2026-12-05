@@ -35,6 +35,7 @@ var dist embed.FS
 
 type app struct {
 	db                  *sql.DB
+	domofon             domofonHub
 	icsSyncLocks        [32]sync.Mutex
 	loc                 *time.Location
 	llm                 string
@@ -219,6 +220,9 @@ type user struct {
 }
 
 func (a *app) auth(r *http.Request) (*user, error) {
+	if raw := r.Header.Get("Authorization"); raw != "" {
+		return a.authMobile(bearer(r))
+	}
 	cookies := r.CookiesNamed(cookieName)
 	if len(cookies) != 1 || len(cookies[0].Value) != 64 {
 		return nil, userErr{401, "Zaloguj się."}
@@ -309,6 +313,7 @@ func (a *app) routes() http.Handler {
 	m.HandleFunc("GET /cal/{token}", a.feed)
 	m.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { reply(w, nil, a.db.Ping()) })
 	on("POST /api/logout", a.logout)
+	a.domofonRoutes(m, on, ai)
 	on("GET /api/state", a.state)
 	on("PATCH /api/me", a.patchMe)
 	on("POST /api/me/ics", a.uploadICS)
@@ -433,22 +438,30 @@ func (a *app) join(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (a *app) signin(w http.ResponseWriter, r *http.Request) error {
+func (a *app) loginCredentials(r *http.Request) (int64, error) {
 	if err := authLimit(r); err != nil {
-		return err
+		return 0, err
 	}
 	var in struct{ Name, Password string }
 	if err := decode(r, &in); err != nil {
-		return err
+		return 0, err
 	}
 	var id int64
 	var p string
 	err := a.db.QueryRow("SELECT id,pass FROM users WHERE demo=0 AND name=?", strings.TrimSpace(in.Name)).Scan(&id, &p)
 	if err != nil && err != sql.ErrNoRows {
-		return err
+		return 0, err
 	}
 	if err == sql.ErrNoRows || len(in.Password) > 72 || bcrypt.CompareHashAndPassword([]byte(p), []byte(in.Password)) != nil {
-		return userErr{403, "Złe imię lub hasło."}
+		return 0, userErr{403, "Złe imię lub hasło."}
+	}
+	return id, nil
+}
+
+func (a *app) signin(w http.ResponseWriter, r *http.Request) error {
+	id, err := a.loginCredentials(r)
+	if err != nil {
+		return err
 	}
 	tx, err := a.db.BeginTx(r.Context(), nil)
 	if err != nil {
@@ -468,6 +481,9 @@ func (a *app) signin(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *app) logout(w http.ResponseWriter, r *http.Request, u *user) (any, error) {
+	if bearer(r) != "" {
+		return a.logoutMobile(w, r, u)
+	}
 	c, _ := r.Cookie(cookieName)
 	_, err := a.db.Exec("DELETE FROM sessions WHERE token=? OR expires<=?", hash(c.Value), time.Now().Unix())
 	if err != nil {

@@ -24,43 +24,6 @@ func clip(s string, n int) string {
 	return s
 }
 
-func (a *app) presence(now time.Time) (map[int64]map[string]any, error) {
-	now = now.In(a.loc)
-	rows, err := a.db.Query(`SELECT u.id,u.presence,u.presence_at,e.start,e.end FROM users u
-		LEFT JOIN events e ON e.user_id=u.id AND e.hidden=0 AND e.end>? AND e.end>e.start
-		ORDER BY u.id,e.start`, now.Unix())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[int64]map[string]any{}
-	for rows.Next() {
-		var id, at int64
-		var p string
-		var start, end sql.NullInt64
-		if err := rows.Scan(&id, &p, &at, &start, &end); err != nil {
-			return nil, err
-		}
-		st := out[id]
-		until := now.Unix()
-		if st == nil {
-			manual := (p == "home" || p == "away") && time.Unix(at, 0).In(a.loc).Format(time.DateOnly) == now.Format(time.DateOnly)
-			status := "home"
-			if manual {
-				status = p
-			}
-			st = map[string]any{"status": status, "until": int64(0), "manual": manual}
-			out[id] = st
-		} else {
-			until = max(until, dbInt(st["until"]))
-		}
-		if st["manual"] == false && start.Valid && end.Valid && start.Int64 <= until {
-			st["status"], st["until"] = "away", max(until, end.Int64)
-		}
-	}
-	return out, rows.Err()
-}
-
 func (a *app) products() ([]map[string]any, error) {
 	ps, err := a.rows("SELECT id,name,qty,category,price,receipt_id,expiry,estimated,opened,left_pct,owner_id,locked FROM products WHERE status='active' ORDER BY id")
 	for _, p := range ps {
@@ -592,7 +555,7 @@ func (a *app) addMeal(w http.ResponseWriter, r *http.Request, u *user) (any, err
 }
 
 func (a *app) addEvent(w http.ResponseWriter, r *http.Request, u *user) (any, error) {
-	var in struct{ Title, Start, End, Source string }
+	var in struct{ Title, Start, End, Source, Status string }
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
@@ -606,7 +569,13 @@ func (a *app) addEvent(w http.ResponseWriter, r *http.Request, u *user) (any, er
 	if in.Source != "chat" {
 		in.Source = "manual"
 	}
-	_, err := a.db.Exec("INSERT INTO events(user_id,title,start,end,source) VALUES(?,?,?,?,?)", u.ID, in.Title, s.Unix(), e.Unix(), in.Source)
+	if in.Status == "" {
+		in.Status = "away"
+	}
+	if in.Status != "away" && in.Status != "home" {
+		return nil, bad("Nieprawidłowa obecność.")
+	}
+	_, err := a.db.Exec("INSERT INTO events(user_id,title,start,end,source,status) VALUES(?,?,?,?,?,?)", u.ID, in.Title, s.Unix(), e.Unix(), in.Source, in.Status)
 	return nil, err
 }
 

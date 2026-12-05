@@ -41,7 +41,7 @@ func openDB(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + domofonSchema); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -54,6 +54,7 @@ func openDB(path string) (*sql.DB, error) {
 	for _, col := range []struct{ table, name, definition string }{
 		{"users", "ics_revision", "INTEGER NOT NULL DEFAULT 0"},
 		{"events", "recurrence_start", "INTEGER"},
+		{"events", "status", "TEXT NOT NULL DEFAULT 'away'"},
 		{"products", "trashed_on", "TEXT NOT NULL DEFAULT ''"},
 	} {
 		var exists int
