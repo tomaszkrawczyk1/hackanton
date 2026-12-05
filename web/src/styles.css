@@ -92,6 +92,11 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+/* Targets that only receive focus from code, e.g. after the alarm closes */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
 input[type='checkbox'] {
   width: 19px;
   height: 19px;

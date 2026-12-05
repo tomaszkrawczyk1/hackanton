@@ -148,7 +148,9 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, on
               {guard.status === 'alarm' ? <AlertIcon size={24} /> : guard.status === 'counting' ? <TimerIcon size={24} /> : <ShieldIcon size={24} />}
             </span>
             <div className="guard-status-main">
-              <h2 className="guard-status-title">{statusTitle}</h2>
+              <h2 id="guard-status-title" className="guard-status-title" tabIndex={-1}>
+                {statusTitle}
+              </h2>
               <p className="guard-status-text">{statusText}</p>
             </div>
           </div>
