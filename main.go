@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	_ "time/tzdata"
@@ -36,6 +37,9 @@ var dist embed.FS
 type app struct {
 	db                  *sql.DB
 	domofon             domofonHub
+	camera              guardCamera
+	cameraAnalysis      sync.WaitGroup
+	cameraAnalyzing     atomic.Bool
 	icsSyncLocks        [32]sync.Mutex
 	loc                 *time.Location
 	llm                 string
@@ -116,6 +120,9 @@ func main() {
 	defer stop()
 	go a.loop(ctx)
 	go a.guardLoop(ctx)
+	guardStopped := make(chan struct{})
+	go func() { defer close(guardStopped); a.guardCameraLoop(ctx) }()
+	go a.agentLoop(ctx)
 	srv := &http.Server{Addr: env("ADDR", "127.0.0.1:8797"), Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 60 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -127,6 +134,8 @@ func main() {
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+	stop()
+	<-guardStopped
 	a.db.Close()
 }
 
@@ -329,7 +338,9 @@ func (a *app) routes() http.Handler {
 	on("DELETE /api/meals/{id}", a.del("meals"))
 	on("POST /api/events", a.addEvent)
 	on("DELETE /api/events/{id}", a.deleteEvent)
-	ai("POST /api/chat", a.chat)
+	ai("POST /api/chat", a.householdChat)
+	on("GET /api/chat/history", a.householdHistory)
+	m.HandleFunc("POST /internal/agent/mcp", a.houseMCP)
 	ai("POST /api/shopping/suggest", a.suggest)
 	on("POST /api/shopping", a.addShopping)
 	on("PATCH /api/shopping/{id}", a.patchShopping)
@@ -339,6 +350,14 @@ func (a *app) routes() http.Handler {
 	on("POST /api/notifs/read", a.readNotifs)
 	on("POST /api/demo", a.loadDemo)
 	on("DELETE /api/demo", a.dropDemo)
+	on("GET /api/guard/camera", a.readCameraSettings)
+	on("PUT /api/guard/camera", a.setCameraSettings)
+	on("POST /api/guard/camera/frame", a.cameraFrame)
+	on("GET /api/guard/incidents", a.getGuardIncidents)
+	on("POST /api/guard/incidents/{id}/confirm", a.confirmCameraIncident)
+	m.HandleFunc("GET /api/guard/incidents/{id}/clip", a.guardClip)
+	on("POST /api/guard/presence", a.guardGPS)
+	m.HandleFunc("POST /internal/guard/presence", a.guardRouter)
 	on("PATCH /api/guard", a.patchGuard)
 	on("POST /api/guard/door", a.guardDoor)
 	on("POST /api/guard/wifi", a.guardWifi)
@@ -353,7 +372,7 @@ func (a *app) routes() http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'")
 		if strings.HasPrefix(r.URL.Path, "/assets/") {
 			h.Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {

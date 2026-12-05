@@ -201,15 +201,7 @@ func (a *app) askChat(ctx context.Context, session string, out any, msgs []msg) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
 	defer cancel()
-	if env("CHAT_AGENT", "llm") == "hermes" {
-		h := domLLM{env("HERMES_URL", "http://127.0.0.1:8642/v1"), env("HERMES_KEY", ""), env("HERMES_MODEL", "hermes")}
-		hermesCtx, stop := context.WithTimeout(ctx, 15*time.Second)
-		result, err := h.chat(hermesCtx, session, m, []domTool{chatResultTool})
-		stop()
-		if err == nil && parseChatResult(result, out) == nil {
-			return nil
-		}
-	}
+
 	result, err := a.domLLM().chat(ctx, session, m, []domTool{chatResultTool})
 	if err != nil {
 		return err

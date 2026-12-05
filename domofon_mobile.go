@@ -80,6 +80,10 @@ func (a *app) registerExpo(_ http.ResponseWriter, r *http.Request, _ *user) (any
 }
 
 func (a *app) notifyDomofon(member int64, key, title, body string) {
+	a.notifyWithExpo(member, key, title, body, "domofon", 0)
+}
+
+func (a *app) notifyWithExpo(member int64, key, title, body, screen string, incident int64) {
 	people, err := a.rows("SELECT id FROM users WHERE demo=0 AND (?=0 OR id=?)", member, member)
 	if err != nil {
 		log.Printf("domofon: powiadomienia: %v", err)
@@ -95,17 +99,21 @@ func (a *app) notifyDomofon(member int64, key, title, body string) {
 		return
 	}
 	if len(devices) > 0 {
-		go a.sendExpo(devices, title)
+		go a.sendExpo(devices, title, screen, incident)
 	}
 }
 
-func (a *app) sendExpo(devices []map[string]any, title string) {
+func (a *app) sendExpo(devices []map[string]any, title, screen string, incident int64) {
 	for len(devices) > 0 {
 		batch := devices[:min(len(devices), 100)]
 		devices = devices[len(batch):]
 		payload := make([]map[string]any, 0, len(batch))
 		for _, d := range batch {
-			payload = append(payload, map[string]any{"to": d["token"], "title": title, "body": "Otwórz Domofon w aplikacji.", "channelId": "domofon", "data": map[string]string{"screen": "domofon"}})
+			data := map[string]any{"screen": screen}
+			if incident > 0 {
+				data["incident_id"] = incident
+			}
+			payload = append(payload, map[string]any{"to": d["token"], "title": title, "body": "Sprawdź zdarzenie w aplikacji.", "channelId": "domofon", "data": data})
 		}
 		if err := a.sendExpoBatch(payload); err != nil {
 			log.Printf("domofon: Expo Push: %v", err)
