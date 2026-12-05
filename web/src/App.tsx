@@ -104,18 +104,24 @@ export const App: React.FC = () => {
 
   // Fetch the state right after the countdown runs out, so the alarm shows without waiting for the poll.
   // The server loop fires the alarm up to a second after the deadline, so retry briefly while still counting.
+  // Each retry waits for the previous request: a newer request would make refreshState drop the older answer.
   const guardStatus = state?.guard.status;
   const guardDeadline = state?.guard.deadline ?? 0;
   useEffect(() => {
     if (guardStatus !== 'counting') return;
     let tries = 0;
     let id = 0;
-    const check = () => {
-      refreshState();
-      if (++tries < 8) id = window.setTimeout(check, 700);
+    let cancelled = false;
+    const check = async () => {
+      const started = Date.now();
+      await refreshState();
+      if (!cancelled && ++tries < 8) id = window.setTimeout(check, Math.max(0, 700 - (Date.now() - started)));
     };
     id = window.setTimeout(check, Math.max(0, guardDeadline * 1000 - serverNow()) + 300);
-    return () => window.clearTimeout(id);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
   }, [guardStatus, guardDeadline, refreshState]);
 
   const dismissAlarm = useCallback(async () => {
