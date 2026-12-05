@@ -106,7 +106,43 @@ export interface AppState {
   spent: number; // grosze
   spent_by_category: Record<string, number>;
   wasted: number; // grosze
-  wifi: { connected: boolean };
+  guard: Guard;
+}
+
+export interface GuardDevice {
+  id: number;
+  name: string; // telefon domownika: "Telefon: <imię>"
+  trusted: number; // 0 | 1
+  connected: number; // 0 | 1
+  user_id: number | null; // właściciel telefonu; null = urządzenie gościa
+}
+
+export type GuardLogKind =
+  | 'door'
+  | 'countdown'
+  | 'wifi'
+  | 'ok'
+  | 'guest'
+  | 'alarm'
+  | 'dismiss'
+  | 'device'
+  | 'reset';
+
+export interface GuardLogEntry {
+  id: number;
+  kind: GuardLogKind;
+  text: string;
+  created: number; // unix seconds
+  device_id: number | null;
+  user_id: number | null;
+}
+
+export interface Guard {
+  status: 'idle' | 'counting' | 'alarm';
+  deadline: number; // unix seconds, 0 = brak odliczania
+  delay: number; // seconds, 10-60
+  devices: GuardDevice[];
+  log: GuardLogEntry[]; // newest first, max 30
 }
 
 export interface ScannedItem {

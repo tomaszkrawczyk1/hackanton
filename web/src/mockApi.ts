@@ -4,6 +4,7 @@ import type {
   CalendarEvent,
   Category,
   ChatAction,
+  GuardLogKind,
   Product,
   ReceiptScanResult,
   RecipesResult,
@@ -323,8 +324,124 @@ let state: AppState = {
     chemia: 2130,
   },
   wasted: 4700,
-  wifi: { connected: false },
+  guard: {
+    status: 'idle',
+    deadline: 0,
+    delay: 60,
+    devices: [
+      { id: 1, name: 'Telefon: Tomek', trusted: 1, connected: 1, user_id: 1 },
+      { id: 2, name: 'Telefon: Ola', trusted: 1, connected: 0, user_id: 2 },
+      { id: 3, name: 'Telefon: Kuba', trusted: 1, connected: 0, user_id: 3 },
+      { id: 4, name: 'Pani Ania (sprzątanie)', trusted: 0, connected: 0, user_id: null },
+    ],
+    log: [],
+  },
 };
+
+function guardLog(kind: GuardLogKind, text: string, deviceId: number | null = null, userId: number | null = null) {
+  state.guard.log.unshift({
+    id: nextId++,
+    kind,
+    text,
+    created: Math.floor(Date.now() / 1000),
+    device_id: deviceId,
+    user_id: userId,
+  });
+  state.guard.log = state.guard.log.slice(0, 30);
+}
+
+function guardNotify(title: string, body: string) {
+  state.notifs.unshift({ id: nextId++, title, body, created: Math.floor(Date.now() / 1000), read: 0 });
+}
+
+// The real server fires the alarm in the background; the mock checks the deadline on each request.
+function guardExpire() {
+  const g = state.guard;
+  if (g.status === 'counting' && Date.now() / 1000 >= g.deadline) {
+    g.status = 'alarm';
+    guardLog('alarm', 'Alarm: nikt z domowników ani znany gość nie połączył się z Wi-Fi.');
+    guardNotify('Alarm w domu', 'Ktoś wszedł, a nikt z domowników nie wrócił. Sprawdź Strażnika.');
+  }
+}
+
+function mockGuard(path: string, method: string, json: unknown): unknown {
+  const g = state.guard;
+  if (path === 'api/guard' && method === 'PATCH') {
+    const delay = (json as { delay?: number }).delay;
+    if (typeof delay !== 'number' || !Number.isInteger(delay) || delay < 10 || delay > 60) {
+      throw new ApiError(400, 'Czas odliczania musi mieć od 10 do 60 sekund.');
+    }
+    g.delay = delay;
+    return { ok: true };
+  }
+  if (path === 'api/guard/door' && method === 'POST') {
+    if (g.devices.some((d) => d.trusted && d.connected)) {
+      guardLog('door', 'Drzwi otwarte, ktoś z domowników jest w domu.');
+    } else if (g.status !== 'idle') {
+      guardLog('door', 'Drzwi otwarte ponownie.');
+    } else {
+      g.status = 'counting';
+      g.deadline = Math.floor(Date.now() / 1000) + g.delay;
+      guardLog('countdown', `Wejście, nikogo z domowników nie ma. Odliczanie ${g.delay} s.`);
+    }
+    return { ok: true };
+  }
+  if (path === 'api/guard/wifi' && method === 'POST') {
+    const body = json as { id: number; connected: boolean };
+    const d = g.devices.find((x) => x.id === body.id);
+    if (!d) throw new ApiError(404, 'Nie ma takiego urządzenia.');
+    const connected = body.connected ? 1 : 0;
+    if (d.connected === connected) return { ok: true };
+    d.connected = connected;
+    if (!connected) {
+      guardLog('wifi', `${d.name} rozłącza się z Wi-Fi.`, d.id);
+    } else if (g.status !== 'counting') {
+      guardLog('wifi', `${d.name} łączy się z Wi-Fi.`, d.id);
+    } else {
+      g.status = 'idle';
+      g.deadline = 0;
+      if (d.trusted) {
+        guardLog('ok', `${d.name} w domu. Odliczanie przerwane.`, d.id, d.user_id);
+      } else {
+        guardLog('guest', `Gość: ${d.name}. Odliczanie przerwane, bez alarmu.`, d.id);
+        guardNotify('Gość w domu', `Do domu wszedł gość: ${d.name}.`);
+      }
+    }
+    return { ok: true };
+  }
+  if (path === 'api/guard/devices' && method === 'POST') {
+    const name = ((json as { name?: string }).name ?? '').trim().slice(0, 40);
+    if (name.length < 2) throw new ApiError(400, 'Nazwa urządzenia powinna mieć od 2 do 40 znaków.');
+    const id = nextId++;
+    g.devices.push({ id, name, trusted: 0, connected: 0, user_id: null });
+    guardLog('device', `Nowe urządzenie gościa: ${name}.`, id, state.me.id);
+    return { ok: true };
+  }
+  if (path.startsWith('api/guard/devices/') && method === 'DELETE') {
+    const id = Number(path.split('/')[3]);
+    const d = g.devices.find((x) => x.id === id && !x.trusted);
+    if (!d) throw new ApiError(404, 'Nie ma takiego urządzenia gościa.');
+    g.devices = g.devices.filter((x) => x !== d);
+    guardLog('device', `Usunięto urządzenie gościa: ${d.name}.`, null, state.me.id);
+    return { ok: true };
+  }
+  if (path === 'api/guard/dismiss' && method === 'POST') {
+    if (g.status !== 'alarm') throw new ApiError(409, 'Alarm nie jest włączony.');
+    g.status = 'idle';
+    g.deadline = 0;
+    guardLog('dismiss', `Alarm wyłączony przez: ${state.me.name}.`, null, state.me.id);
+    return { ok: true };
+  }
+  if (path === 'api/guard/reset' && method === 'POST') {
+    g.status = 'idle';
+    g.deadline = 0;
+    g.devices.forEach((d) => (d.connected = 0));
+    g.log = [];
+    guardLog('reset', `Symulacja wyzerowana przez: ${state.me.name}.`, null, state.me.id);
+    return { ok: true };
+  }
+  return undefined;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
@@ -356,6 +473,12 @@ export async function mockRequest<T>(
 
   if (!loggedIn) {
     throw new ApiError(401, 'Zaloguj się.');
+  }
+
+  guardExpire();
+  if (path.startsWith('api/guard')) {
+    const res = mockGuard(path, method, options.json);
+    if (res !== undefined) return res as T;
   }
 
   if (path === 'api/state' && method === 'GET') {
