@@ -36,7 +36,7 @@ type Expected = {id:number,user_id:number,name:string,purpose:string,start:numbe
 type Schedule = {id:number,user_id:number,weekday:number,start:string,end:string,title:string,status:"home"|"away"}
 ```
 
-`ended` i `opened` są zerami przed zdarzeniem. `decision` jest pusty do czasu decyzji. Tablice mogą być puste. `POST api/chat` przyjmuje dodatkowo opcjonalne `session_id` (stałe w obrębie rozmowy) i zachowuje dotychczasowe akcje i może dodać propozycje `{type:"expected", ...pola POST expected}`, `{type:"schedule", ...pola POST schedules}`, `{type:"domofon_reply",id,text}`. Zatwierdzenie woła właściwy endpoint REST.
+`ended` i `opened` są zerami przed zdarzeniem. `decision` jest pusty do czasu decyzji. Tablice mogą być puste. Tryb awaryjny `CHAT_AGENT=legacy-llm` obsługuje wcześniejsze akcje czatu `expected`, `schedule` i `domofon_reply` jako propozycje zatwierdzane przez właściwy endpoint REST.
 
 ### WebSocket
 
@@ -55,7 +55,7 @@ Serwer przekazuje `response.audio.delta` (pole `delta`, base64 PCM16 LE mono 24 
 
 Go przekazuje odpowiedź domownika do trwającej sesji jako komunikat zaufany wygenerowany przez serwer. Po zakończeniu wizyty odpowiedź zapisuje się w transkrypcie. Połączenie jest symulowane przyciskami, z opcjonalną wiadomością tekstową.
 
-Konfiguracja domyślna: `LLM_URL=http://127.0.0.1:8484/v1`, `LLM_MODEL=opencode/deepseek-v4.1-flash-1017`, `LIVE_URL=ws://127.0.0.1:8484/v1/realtime`, `LIVE_MODEL=gemini-free/gemini-3.8-live`. Tryb tekstowy i czat wysyłają `X-OpenCode-Session` per rozmowa. `CHAT_AGENT=llm` jest domyślny. `CHAT_AGENT=hermes` używa `HERMES_URL` (domyślnie `http://127.0.0.1:8642/v1`), opcjonalnie `HERMES_KEY` i przechodzi na LLM przy błędzie. Port 8642 na srv odmówił połączenia podczas testów. Domyślne demo działało z DeepSeek.
+Konfiguracja domyślna panelu gościa używa `LLM_URL=http://127.0.0.1:8484/v1`, `LLM_MODEL=opencode/deepseek-v4.1-flash-1017`, `LIVE_URL=ws://127.0.0.1:8484/v1/realtime` i `LIVE_MODEL=gemini-free/gemini-3.8-live`. Tryb tekstowy panelu wysyła `X-OpenCode-Session` per rozmowa. Czat domowników używa domyślnie Hermesa. `CHAT_AGENT=legacy-llm` włącza wyłącznie jawny tryb awaryjny z nagłówkiem `X-Chat-Agent: legacy-llm-degraded`.
 
 Live obsługuje maksymalnie dwie sesje po 10 min. Przy limicie lub błędzie klient dostaje `{type:"domofon.fallback",mode:"text",message:string}` przed zamknięciem WS. Wyświetla komunikat i kontynuuje przez endpoint tekstowy z tym samym ID i tokenem.
 
@@ -90,3 +90,42 @@ Na telefonie podstaw adres Go osiągalny z urządzenia. `127.0.0.1` odnosi się 
 Niezłomni sprawdzili dziewięć scenariuszy na odizolowanych kopiach SQLite. InPost dostał instrukcję zostawienia paczki u sąsiada spod 4. Koleżanki Zosi wywołały jedno zdarzenie przekaźnika. Test DHL użył rzeczywistego PCM po darmowej syntezie, a domofon wypowiedział odpowiedź z aplikacji w aktywnej sesji (2,21 s audio). Symulator 429 potwierdził płynne przejście panelu na tekst w tej samej wizycie.
 
 Test obecności przeszedł 19/19 sprawdzeń, a czat DeepSeek 10/10 poleceń po powtórce na świeżej bazie. Sprawdzono odmowę ujawnienia planu obcemu, brak otwarcia przy nacisku, obsługę odbioru i odrzucenia prośby o rozmowę oraz UI w 1920×1080 i 390×844. Zebrane raporty i dowody są w `~/sandbox/domownik-qa/WYNIKI.md`. Expo Push na fizyczne urządzenie nie był sprawdzany.
+
+## Agent domowy
+
+`POST /api/chat` przyjmuje wiadomość z `session_id` i zwraca `{event_id,status:"queued"}`. `GET /api/chat/history?session_id=X&after=0` zwraca `{messages:[{id,event_id,role,content,created}],status}`. WS domowników publikuje `{type:"agent.answer",session_id,event_id,message}`. Widoczna odpowiedź powstaje wyłącznie przez MCP `answer(event_id,text)`. Odpowiedzi do alertów są w sesji `guard`. Agent może milczeć. Wpisy w `house_events`, `house_messages` i `house_tool_effects` zapewniają kolejkę i deduplikację ponowionych operacji. Jeden plik SQLite to jedno gospodarstwo.
+
+Uruchom w odrębnym `HERMES_HOME` Hermes Gateway nasłuchujący tylko na loopback. Backend otrzymuje `HERMES_URL=http://127.0.0.1:18642`, `HERMES_API_KEY` zgodny z `API_SERVER_KEY` profilu oraz osobny `HOUSE_MCP_TOKEN` zgodny z nagłówkiem Bearer MCP. Zapisz klucze w pliku środowiska o trybie 0600 poza repozytorium i uruchom `hermes gateway run --no-supervise` z `API_SERVER_HOST=127.0.0.1`, `API_SERVER_PORT=18642`. Domownik obsługuje `POST /internal/agent/mcp`. Poniższe wartości wymagają dopasowania portu Go i podstawienia klucza MCP.
+
+```yaml
+model:
+  provider: custom
+  default: opencode/deepseek-v4.1-flash-1017
+  base_url: http://127.0.0.1:8484/v1
+  api_mode: chat_completions
+custom_providers:
+  - name: domownik-gateway
+    base_url: http://127.0.0.1:8484/v1
+    session_affinity_header: X-OpenCode-Session
+platform_toolsets:
+  api_server: [domownik]
+mcp_servers:
+  domownik:
+    url: http://127.0.0.1:8797/internal/agent/mcp
+    headers:
+      Authorization: "Bearer <HOUSE_MCP_TOKEN>"
+    tools:
+      resources: false
+      prompts: false
+```
+
+## Strażnik z kamerą
+
+Wymaga `ffmpeg` w PATH. Przycisk kamery lub pliku w sekcji Strażnik w web wysyła JPEG do `POST /api/guard/camera/frame`. ROI to prostokąt we współrzędnych 0..1, konfigurowany przez `GET/PUT /api/guard/camera`. Na początku pokaż zamknięte drzwi. Backend liczy 30 s weryfikacji i 10 s ostrzeżenia. W Expo ekran Strażnika korzysta z `GET /api/guard/incidents`, `POST /api/guard/incidents/{id}/confirm` i `GET /api/guard/incidents/{id}/clip`. Klipy wymagają sesji aplikacji. Zdarzenia `guard.verify`, `guard.warning`, `guard.alarm` i `guard.cleared` używają tego samego WS co Domofon. Expo Push alarmu zawiera `screen=guard` i `incident_id`.
+
+- `GUARD_DEMO=1` włącza symulowane Wi-Fi i wyciszenie po geście. W demie dialer 112 jest symulowany.
+- Aplikacja Expo po zgodzie wysyła `POST /api/guard/presence` z `{source:"gps",inside,observed_at,accuracy}`. Pole `observed_at` jest znacznikiem Unix w sekundach. Zaufany kontroler Wi-Fi może przesłać to samo z `source:"wifi"` i `user_id` do `POST /internal/guard/presence`, z osobnym Bearer `GUARD_ROUTER_TOKEN`. Podłączenie konkretnego routera i natywne zachowanie GPS w tle wymagają sprzętu.
+- `WAVE_URL` wskazuje domyślnie lokalny tunel `http://127.0.0.1:18767` do usługi PC. Usługa zwraca `person_count: null`, bo model nie zlicza osób. Przy niedostępności PC klip zostaje lokalnie i odliczanie przechodzi w ostrzeżenie z informacją o braku weryfikacji. 
+- Wyniki GPU, skrypty i unity są w `~/sandbox/domownik-spikes/wave-bench/`. Hybryda MoViNet A0/A2 wykryła 2/5 gestów i odrzuciła 7/7 negatywów. p50/p95 na ośmiosekundowy klip to 493/575 ms z dekodowaniem, przy 278 MiB szczytu VRAM.
+
+Smoke na lokalnym profilu Hermes użył DeepSeek przez bramkę i MCP HTTP Go. Zdarzenie o oczekiwanym kurierze DPD zakończyło się stanem `done`, wpisem `leave_package` w SQLite i jednym potwierdzeniem w historii czatu.
