@@ -34,6 +34,7 @@ export function GuardCameraPanel({ onToast }: GuardCameraPanelProps) {
   const [savingRoi, setSavingRoi] = useState(false);
 
   const [incidents, setIncidents] = useState<GuardIncident[]>([]);
+  const [warningBanner, setWarningBanner] = useState<{ incidentId: number; text: string } | null>(null);
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [clipIncident, setClipIncident] = useState<GuardIncident | null>(null);
   const [dialerOpen, setDialerOpen] = useState(false);
@@ -46,16 +47,45 @@ export function GuardCameraPanel({ onToast }: GuardCameraPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inFlightRef = useRef(false);
   const sentCounterRef = useRef(0);
+  const audioUnlockedRef = useRef(false);
+  const spokenWarningIdsRef = useRef<Set<number>>(new Set());
+
+  const triggerWarningNotice = useCallback((incidentId: number, reason?: string) => {
+    const text = reason?.trim() || `Ostrzeżenie Strażnika (incydent #${incidentId}) — potwierdź obecność.`;
+    setWarningBanner({ incidentId, text });
+    if (spokenWarningIdsRef.current.has(incidentId)) return;
+    spokenWarningIdsRef.current.add(incidentId);
+    if (audioUnlockedRef.current && typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "pl-PL";
+        window.speechSynthesis.speak(u);
+      } catch {
+        // fallback to yellow text banner only
+      }
+    }
+  }, []);
 
   const loadGuardData = useCallback(async () => {
     try {
       const [incRes, camRes] = await Promise.all([api.getGuardIncidents(), api.getGuardCamera()]);
-      setIncidents(incRes.incidents ?? []);
+      const list = incRes.incidents ?? [];
+      setIncidents(list);
       if (camRes?.roi) setCameraCfg(camRes);
+      const activeWarn = list.find((inc) => inc.status === "warning");
+      if (activeWarn) {
+        triggerWarningNotice(activeWarn.id, activeWarn.reason);
+      } else {
+        setWarningBanner((prev) => {
+          if (!prev) return null;
+          const stillActive = list.some((inc) => inc.id === prev.incidentId && inc.status === "warning");
+          return stillActive ? prev : null;
+        });
+      }
     } catch {
       // keep current state on transient network errors
     }
-  }, []);
+  }, [triggerWarningNotice]);
 
   useEffect(() => {
     void loadGuardData();
@@ -80,8 +110,14 @@ export function GuardCameraPanel({ onToast }: GuardCameraPanelProps) {
           };
           if (msg.type && msg.type.startsWith("guard.") && msg.incident_id) {
             void loadGuardData();
-            if (msg.type === "guard.alarm" || msg.type === "guard.warning") {
+            if (msg.type === "guard.warning") {
+              triggerWarningNotice(msg.incident_id, msg.reason);
               onToast?.(`Strażnik: ${msg.reason ?? msg.type}`);
+            } else if (msg.type === "guard.alarm") {
+              setWarningBanner((prev) => (prev?.incidentId === msg.incident_id ? null : prev));
+              onToast?.(`Strażnik: ${msg.reason ?? msg.type}`);
+            } else if (msg.type === "guard.cleared") {
+              setWarningBanner((prev) => (prev?.incidentId === msg.incident_id ? null : prev));
             }
           }
         } catch {
@@ -94,7 +130,7 @@ export function GuardCameraPanel({ onToast }: GuardCameraPanelProps) {
     return () => {
       ws?.close();
     };
-  }, [loadGuardData, onToast]);
+  }, [loadGuardData, onToast, triggerWarningNotice]);
 
   const stopMedia = useCallback(() => {
     setStreaming(false);
@@ -117,6 +153,7 @@ export function GuardCameraPanel({ onToast }: GuardCameraPanelProps) {
   }, [stopMedia, fileUrl]);
 
   async function startWebcam() {
+    audioUnlockedRef.current = true;
     setCameraError(null);
     stopMedia();
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -142,6 +179,7 @@ export function GuardCameraPanel({ onToast }: GuardCameraPanelProps) {
   }
 
   function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    audioUnlockedRef.current = true;
     const file = e.target.files?.[0];
     if (!file) return;
     setCameraError(null);
@@ -316,6 +354,11 @@ export function GuardCameraPanel({ onToast }: GuardCameraPanelProps) {
         </div>
 
         {cameraError && <div className="guard-camera-error">{cameraError}</div>}
+        {warningBanner && (
+          <div className="guard-warning-banner" role="alert">
+            <strong>Ostrzeżenie Strażnika:</strong> {warningBanner.text}
+          </div>
+        )}
 
         <div className="guard-camera-grid">
           <div className="guard-camera-stage">
