@@ -477,7 +477,12 @@ func (a *app) analyzeCameraIncident(ctx context.Context, in guardIncident) {
 		for _, f := range frames {
 			images.Write(f.jpeg)
 		}
-		command := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-f", "image2pipe", "-framerate", "8", "-i", "pipe:0", "-vf", "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2", "-c:v", "libx264", "-threads", "2", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1")
+		elapsed := frames[len(frames)-1].at.Sub(frames[0].at).Seconds()
+		fps := "8"
+		if elapsed > 0 {
+			fps = strconv.FormatFloat(min(12, max(2, float64(len(frames)-1)/elapsed)), 'f', 2, 64)
+		}
+		command := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-f", "image2pipe", "-framerate", fps, "-i", "pipe:0", "-vf", "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2", "-c:v", "libx264", "-threads", "2", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1")
 		command.Stdin = &images
 		clip, err := command.Output()
 		if err == nil && len(clip) > 0 && len(clip) <= 12<<20 {

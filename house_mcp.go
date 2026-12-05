@@ -188,7 +188,7 @@ func (a *app) houseWrite(e houseEvent, name string, in houseToolInput) (any, err
 		if in.Action == "open" {
 			return nil, bad("Oczekiwane otwarcie należy zatwierdzić w aplikacji.")
 		}
-		start, end, err := a.validateExpected(expectedInput{in.Name, in.Purpose, in.Start, in.End, in.Action, in.Instructions})
+		start, end, err := a.validateExpected(expectedInput{in.Name, in.Purpose, a.agentLocalTime(in.Start), a.agentLocalTime(in.End), in.Action, in.Instructions})
 		if err != nil {
 			return nil, err
 		}
@@ -205,7 +205,7 @@ func (a *app) houseWrite(e houseEvent, name string, in houseToolInput) (any, err
 			return nil, err
 		}
 	case "put_presence":
-		start, end, ok := a.eventTimes(in.Start, in.End)
+		start, end, ok := a.eventTimes(a.agentLocalTime(in.Start), a.agentLocalTime(in.End))
 		if !ok || (in.Status != "home" && in.Status != "away") || clip(in.Title, 100) == "" {
 			return nil, bad("Niepoprawny wpis obecności.")
 		}
@@ -215,4 +215,15 @@ func (a *app) houseWrite(e houseEvent, name string, in houseToolInput) (any, err
 		}
 	}
 	return map[string]bool{"ok": true}, tx.Commit()
+}
+
+func (a *app) agentLocalTime(value string) string {
+	const localMinute = "2006-01-02T15:04"
+	if t, err := time.Parse(time.RFC3339, value); err == nil {
+		return t.In(a.loc).Format(localMinute)
+	}
+	if t, err := time.ParseInLocation("2006-01-02T15:04:05", value, a.loc); err == nil {
+		return t.Format(localMinute)
+	}
+	return value
 }
