@@ -84,3 +84,9 @@ Na telefonie podstaw adres Go osiągalny z urządzenia. `127.0.0.1` odnosi się 
 - Gemini Free Live. `DOMOFON_LIVE_SMOKE=1 go test -run '^TestDomofonLiveSmoke$' -v` przeszło w 7,60 s. Tekst wejściowy wywołał `register_visit`, Go zapisał nazwę InPost w SQLite, a bramka zwróciła niepuste audio PCM i `response.done`.
 - DeepSeek V4.1 Flash. Lokalna aplikacja użyła function calling w trybie tekstowym dla instrukcji InPost, otwarcia dla koleżanek Zosi i `call_member`. Czat zaproponował instrukcję dla DPD, a zatwierdzenie zapisało ją przez REST.
 - Gemini Free Live z wejściem tekstowym. Nieoczekiwany DHL wywołał `ask_members`. Klient aplikacji odebrał zdarzenie przez WS z Bearer, wysłał odpowiedź przez REST, a domofon powiedział ją w tej samej sesji.
+
+## QA demo
+
+Niezłomni sprawdzili dziewięć scenariuszy na odizolowanych kopiach SQLite. InPost dostał instrukcję zostawienia paczki u sąsiada spod 4. Koleżanki Zosi wywołały jedno zdarzenie przekaźnika. Test DHL użył rzeczywistego PCM po darmowej syntezie, a domofon wypowiedział odpowiedź z aplikacji w aktywnej sesji (2,21 s audio). Symulator 429 potwierdził płynne przejście panelu na tekst w tej samej wizycie.
+
+Test obecności przeszedł 19/19 sprawdzeń, a czat DeepSeek 10/10 poleceń po powtórce na świeżej bazie. Sprawdzono odmowę ujawnienia planu obcemu, brak otwarcia przy nacisku, obsługę odbioru i odrzucenia prośby o rozmowę oraz UI w 1920×1080 i 390×844. Zebrane raporty i dowody są w `~/sandbox/domownik-qa/WYNIKI.md`. Expo Push na fizyczne urządzenie nie był sprawdzany.
