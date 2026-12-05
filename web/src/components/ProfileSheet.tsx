@@ -34,13 +34,14 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
   const [showInstructions, setShowInstructions] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Fill the form only when the sheet opens: a state refresh while it is open must not wipe what is typed.
   useEffect(() => {
     if (open) {
       setDiet(state.me.diet);
       setAllergens(state.me.allergens);
       setIcsUrl(state.me.ics_url);
     }
-  }, [open, state.me.diet, state.me.allergens, state.me.ics_url]);
+  }, [open]);
 
   const feedFullUrl = new URL(state.me.feed, window.location.href).href;
   const hasDemo = state.users.some((u) => u.demo === 1);
