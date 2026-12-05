@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
 import { useDomofon } from '../../src/DomofonContext';
 import { COLORS, RADIUS } from '../../src/theme';
+import { resolveMobileVariant } from '../../src/variants/registry';
 import type { DomofonExpectedAction, DomofonRequest, DomofonVisit } from '../../src/types';
 
 function formatUnixTime(sec: number): string {
@@ -46,7 +47,13 @@ function actionLabel(action: DomofonExpectedAction): string {
   return 'Wiadomość';
 }
 
-export default function DomofonScreen() {
+export default function DomofonScreenEntry() {
+  const Custom = resolveMobileVariant()?.DomofonScreen;
+  if (Custom) return <Custom />;
+  return <DomofonScreen />;
+}
+
+function DomofonScreen() {
   const { domofon, appState, refreshAll, showToast } = useDomofon();
   const [refreshing, setRefreshing] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);

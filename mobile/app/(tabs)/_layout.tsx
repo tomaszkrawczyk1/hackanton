@@ -5,22 +5,25 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDomofon } from '../../src/DomofonContext';
 import { COLORS } from '../../src/theme';
+import { resolveMobileVariant } from '../../src/variants/registry';
 
 export default function TabsLayout() {
   const { pendingCount, guardPendingCount, appState, mockMode, logout } = useDomofon();
   const insets = useSafeAreaInsets();
+  const variant = resolveMobileVariant();
+  const T = variant?.tokens ?? COLORS;
   const homeCount = (appState?.users ?? []).filter((u) => u.status === 'home').length;
   const totalUsers = appState?.users.length ?? 0;
 
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: COLORS.surface },
-        headerTitleStyle: { color: COLORS.ink, fontWeight: '800', fontSize: 18 },
+        headerStyle: { backgroundColor: T.surface },
+        headerTitleStyle: { color: T.ink, fontWeight: '800', fontSize: 18 },
         headerShadowVisible: false,
         tabBarStyle: {
-          backgroundColor: COLORS.surface,
-          borderTopColor: COLORS.border,
+          backgroundColor: T.surface,
+          borderTopColor: T.border,
           height: 74 + insets.bottom,
           minHeight: 74 + insets.bottom,
           paddingBottom: Math.max(10, insets.bottom + 6),
@@ -34,8 +37,8 @@ export default function TabsLayout() {
         tabBarIconStyle: {
           marginBottom: 2,
         },
-        tabBarActiveTintColor: COLORS.accent,
-        tabBarInactiveTintColor: COLORS.inkSubtle,
+        tabBarActiveTintColor: T.accent,
+        tabBarInactiveTintColor: T.inkSubtle,
         tabBarLabelStyle: {
           fontSize: 12,
           fontWeight: '700',
