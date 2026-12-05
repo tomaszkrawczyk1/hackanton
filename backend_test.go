@@ -609,3 +609,47 @@ func TestGuardDemoCleanup(t *testing.T) {
 		t.Fatalf("resztki strażnika: %d %d %d", devices, demoLogs, logs)
 	}
 }
+
+func TestGuardAlarmAfterResetNotifies(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	now := a.now()
+	a.now = func() time.Time { return now }
+	alarms := func() int {
+		rows, err := a.rows("SELECT id FROM notifs WHERE title='Alarm w domu'")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(rows)
+	}
+	breakIn := func(doors int) {
+		t.Helper()
+		for range doors {
+			if w := apiRequest(a, "POST", "/api/guard/door", "", 1); w.Code != 200 {
+				t.Fatal(w.Body)
+			}
+		}
+		now = now.Add(61 * time.Second)
+		if err := a.guardCheck(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if w := apiRequest(a, "POST", "/api/guard/dismiss", "", 1); w.Code != 200 {
+			t.Fatal(w.Body)
+		}
+	}
+	// Two door entries before the reset put the alarm at the log id the next alarm gets after it.
+	breakIn(2)
+	per := alarms()
+	if per == 0 {
+		t.Fatal("no alarm notifications")
+	}
+	// Reset clears the log; new entries must not reuse old notification keys.
+	if w := apiRequest(a, "POST", "/api/guard/reset", "", 1); w.Code != 200 {
+		t.Fatal(w.Body)
+	}
+	for i := 2; i <= 3; i++ {
+		breakIn(1)
+		if got := alarms(); got != i*per {
+			t.Fatalf("alarm %d after reset: %d notifications, want %d", i, got, i*per)
+		}
+	}
+}
