@@ -129,3 +129,9 @@ Wymaga `ffmpeg` w PATH. Przycisk kamery lub pliku w sekcji Strażnik w web wysy�
 - Wyniki GPU, skrypty i unity są w `~/sandbox/domownik-spikes/wave-bench/`. Hybryda MoViNet A0/A2 wykryła 2/5 gestów i odrzuciła 7/7 negatywów. p50/p95 na ośmiosekundowy klip to 493/575 ms z dekodowaniem, przy 278 MiB szczytu VRAM.
 
 Smoke na lokalnym profilu Hermes użył DeepSeek przez bramkę i MCP HTTP Go. Zdarzenie o oczekiwanym kurierze DPD zakończyło się stanem `done`, wpisem `leave_package` w SQLite i jednym potwierdzeniem w historii czatu.
+
+## Pokaz Strażnika i agenta
+
+Na srv uruchom `~/.env/bin/python ~/sandbox/domownik-spikes/demo/start.py` i otwórz `http://127.0.0.1:18830/`. Skrypt uruchamia kopię bazy demo i osobny profil Hermes przez lokalną bramkę. Dla kamery włącz detekcję i przygotuj nagrania z `~/sandbox/domownik-spikes/demo/`. `alarm.mp4` pokazuje odliczanie i alarm, `gest.mp4` pokazuje wyciszenie po geście. W czacie poproś o zapisanie kuriera z instrukcją dla paczki. Po pokazie zakończ skrypt przez Ctrl+C.
+
+QA potwierdziło WARNING po około 31 s i ALARM po około 41 s, wyciszenie przez symulowane Wi-Fi i świeżą próbkę GPS oraz gest przed i w trakcie WARNING. Przy odciętym PC działa komunikat o niedostępności, a klip jest lokalny. Hermes odnotował alarm, a w czacie zapisał oczekiwanego gościa i odpowiedział przez `answer()`. Natywne geofence w tle i Expo Push wymagają próby na telefonie. Do pokazu używaj sprawdzonego nagrania z powodu ograniczonej skuteczności detekcji. Wyniki i dowody są w `~/sandbox/domownik-qa/guard-stage/WYNIKI.md`.
