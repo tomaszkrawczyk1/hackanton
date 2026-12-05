@@ -21,6 +21,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }
   const [sending, setSending] = useState(false);
   const [applyingKey, setApplyingKey] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const sessionIdRef = useRef(
+    `web-chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -42,7 +45,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ active, onRefresh, onToast }
 
     try {
       const payload = nextHistory.slice(-10).map((m) => ({ role: m.role, content: m.content }));
-      const res = await api.chat(payload);
+      const res = await api.chat(payload, sessionIdRef.current);
       const botMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
