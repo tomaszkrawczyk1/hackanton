@@ -1,15 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError } from './api';
+import { api, ApiError, serverNow } from './api';
 import { storageGet, storageSet } from './constants';
 import { userInitial } from './format';
 import type { AppState, TabId } from './types';
-import { BellIcon, ChatIcon, ChefIcon, FridgeIcon, HomeIcon, ShoppingIcon } from './components/Icons';
+import { BellIcon, ChatIcon, ChefIcon, FridgeIcon, HomeIcon, ShieldIcon, ShoppingIcon } from './components/Icons';
+import { AlarmOverlay } from './components/AlarmOverlay';
 import { NotifsSheet } from './components/NotifsSheet';
 import { ProfileSheet } from './components/ProfileSheet';
 import { AuthView } from './views/AuthView';
 import { ChatView } from './views/ChatView';
 import { ChefView } from './views/ChefView';
 import { FridgeView } from './views/FridgeView';
+import { GuardView } from './views/GuardView';
 import { HomeView } from './views/HomeView';
 import { ShoppingView } from './views/ShoppingView';
 
@@ -17,15 +19,14 @@ const TABS: { id: TabId; label: string; icon: React.FC<{ size?: number }> }[] = 
   { id: 'fridge', label: 'Lodówka', icon: FridgeIcon },
   { id: 'chef', label: 'Kucharz', icon: ChefIcon },
   { id: 'home', label: 'Dom', icon: HomeIcon },
+  { id: 'guard', label: 'Strażnik', icon: ShieldIcon },
   { id: 'shopping', label: 'Zakupy', icon: ShoppingIcon },
   { id: 'chat', label: 'Czat', icon: ChatIcon },
 ];
 
 function initialTab(): TabId {
   const saved = storageGet('tab');
-  if (saved === 'fridge' || saved === 'chef' || saved === 'home' || saved === 'shopping' || saved === 'chat') {
-    return saved;
-  }
+  if (TABS.some((t) => t.id === saved)) return saved as TabId;
   return 'fridge';
 }
 
@@ -38,6 +39,8 @@ export const App: React.FC = () => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifsOpen, setNotifsOpen] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'error' } | null>(null);
+  // Deadline of the alarm whose overlay was shrunk to a strip with "Pokaż Strażnika".
+  const [alarmMinimized, setAlarmMinimized] = useState<number | null>(null);
   const toastTimer = useRef<number | null>(null);
   const latestRefresh = useRef(0);
   const finishedRefresh = useRef(0);
@@ -96,6 +99,26 @@ export const App: React.FC = () => {
     storageSet('tab', tab);
   }, [tab]);
 
+  // Fetch the state right after the countdown runs out, so the alarm shows without waiting for the poll.
+  const guardStatus = state?.guard.status;
+  const guardDeadline = state?.guard.deadline ?? 0;
+  useEffect(() => {
+    if (guardStatus !== 'counting') return;
+    const wait = Math.max(0, guardDeadline * 1000 - serverNow()) + 1200;
+    const id = window.setTimeout(refreshState, wait);
+    return () => window.clearTimeout(id);
+  }, [guardStatus, guardDeadline, refreshState]);
+
+  const dismissAlarm = useCallback(async () => {
+    try {
+      await api.dismissAlarm();
+      showToast('Alarm wyłączony.');
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Nie udało się wyłączyć alarmu.', 'error');
+    }
+    await refreshState();
+  }, [refreshState, showToast]);
+
   async function handleLogout() {
     try {
       await api.logout();
@@ -135,6 +158,10 @@ export const App: React.FC = () => {
 
   const unreadNotifs = state.notifs.filter((n) => n.read === 0).length;
   const homeCount = state.users.filter((u) => u.status === 'home').length;
+  const guard = state.guard;
+  const guardDot = guard.status === 'idle' ? null : (
+    <span className={`tab-dot tab-dot--${guard.status}`} role="img" aria-label={guard.status === 'alarm' ? 'alarm' : 'odliczanie'} />
+  );
 
   return (
     <div className="app-shell">
@@ -164,6 +191,7 @@ export const App: React.FC = () => {
               >
                 <Icon size={20} />
                 <span>{t.label}</span>
+                {t.id === 'guard' && guardDot}
               </button>
             );
           })}
@@ -223,6 +251,17 @@ export const App: React.FC = () => {
 
       {/* Main scrollable content */}
       <main className="main-scroll">
+        {guard.status === 'alarm' && (
+          <AlarmOverlay
+            minimized={alarmMinimized === guard.deadline}
+            entry={guard.log.find((e) => e.kind === 'alarm')}
+            onDismiss={dismissAlarm}
+            onShow={() => {
+              setTab('guard');
+              setAlarmMinimized(guard.deadline);
+            }}
+          />
+        )}
         <div className="main-inner">
           {tab === 'fridge' && (
             <FridgeView state={state} onRefresh={refreshState} onToast={showToast} />
@@ -233,6 +272,9 @@ export const App: React.FC = () => {
           </div>
           {tab === 'home' && (
             <HomeView state={state} onRefresh={refreshState} onToast={showToast} />
+          )}
+          {tab === 'guard' && (
+            <GuardView state={state} onRefresh={refreshState} onToast={showToast} onDismiss={dismissAlarm} />
           )}
           {tab === 'shopping' && (
             <ShoppingView state={state} onRefresh={refreshState} onToast={showToast} />
@@ -256,7 +298,10 @@ export const App: React.FC = () => {
               aria-current={active ? 'page' : undefined}
               onClick={() => setTab(t.id)}
             >
-              <Icon size={21} />
+              <span className="bottom-tab-icon">
+                <Icon size={21} />
+                {t.id === 'guard' && guardDot}
+              </span>
               <span>{t.label}</span>
             </button>
           );
