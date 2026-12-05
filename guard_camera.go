@@ -459,8 +459,6 @@ func (a *app) scheduleCameraAnalysis(ctx context.Context, in guardIncident) {
 }
 
 func (a *app) analyzeCameraIncident(ctx context.Context, in guardIncident) {
-	ctx, cancel := context.WithTimeout(ctx, 4500*time.Millisecond)
-	defer cancel()
 	a.camera.Lock()
 	frames := make([]cameraFrame, 0, len(a.camera.frames))
 	for _, f := range a.camera.frames {
@@ -485,13 +483,20 @@ func (a *app) analyzeCameraIncident(ctx context.Context, in guardIncident) {
 		if elapsed > 0 {
 			fps = strconv.FormatFloat(min(12, max(2, float64(len(frames)-1)/elapsed)), 'f', 2, 64)
 		}
-		command := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-f", "image2pipe", "-framerate", fps, "-i", "pipe:0", "-vf", "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2", "-c:v", "libx264", "-threads", "2", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1")
+		encodeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		command := exec.CommandContext(encodeCtx, "ffmpeg", "-v", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", fps, "-i", "pipe:0", "-vf", "scale=640:480:force_original_aspect_ratio=decrease,pad=640:480:(ow-iw)/2:(oh-ih)/2", "-c:v", "libx264", "-threads", "2", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1")
 		command.Stdin = &images
 		clip, err := command.Output()
+		cancel()
+		if err != nil {
+			log.Printf("kamera Strażnika: kodowanie MP4 incydentu %d: %v", in.ID, err)
+		}
 		if err == nil && len(clip) > 0 && len(clip) <= 12<<20 {
 			_, _ = a.db.Exec("UPDATE guard_incidents SET clip=? WHERE id=?", clip, in.ID)
 			_, _ = a.db.Exec("UPDATE guard_incidents SET clip=NULL WHERE clip IS NOT NULL AND id NOT IN (SELECT id FROM guard_incidents WHERE clip IS NOT NULL ORDER BY id DESC LIMIT 20)")
-			req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(env("WAVE_URL", "http://127.0.0.1:18767"), "/")+"/detect", bytes.NewReader(clip))
+			detectCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+			defer cancel()
+			req, err := http.NewRequestWithContext(detectCtx, "POST", strings.TrimRight(env("WAVE_URL", "http://127.0.0.1:18767"), "/")+"/detect", bytes.NewReader(clip))
 			if err == nil {
 				req.Header.Set("Content-Type", "video/mp4")
 				resp, err := http.DefaultClient.Do(req)
