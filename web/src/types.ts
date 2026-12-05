@@ -202,4 +202,4 @@ export interface ShoppingSuggestResult {
   left: number; // grosze
 }
 
-export type TabId = 'fridge' | 'chef' | 'home' | 'guard' | 'shopping' | 'chat';
+export type TabId = 'fridge' | 'chef' | 'home' | 'calendar' | 'guard' | 'shopping' | 'chat';
