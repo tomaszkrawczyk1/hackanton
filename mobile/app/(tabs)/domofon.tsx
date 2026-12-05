@@ -22,6 +22,24 @@ function formatUnixTime(sec: number): string {
   });
 }
 
+function formatUnixDayTime(sec: number): string {
+  return new Date(sec * 1000).toLocaleString('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatExpectedWindow(startSec: number, endSec: number): string {
+  const startDay = new Date(startSec * 1000).toLocaleDateString('pl-PL');
+  const endDay = new Date(endSec * 1000).toLocaleDateString('pl-PL');
+  if (startDay === endDay) {
+    return `${formatUnixTime(startSec)}–${formatUnixTime(endSec)}`;
+  }
+  return `${formatUnixDayTime(startSec)} – ${formatUnixDayTime(endSec)}`;
+}
+
 function actionLabel(action: DomofonExpectedAction): string {
   if (action === 'open') return 'Otwórz drzwi';
   if (action === 'leave_package') return 'Zostaw paczkę';
@@ -292,7 +310,7 @@ export default function DomofonScreen() {
                     </View>
                   </View>
                   <Text style={styles.itemSub}>
-                    {exp.purpose} · {formatUnixTime(exp.start)}–{formatUnixTime(exp.end)}
+                    {exp.purpose} · {formatExpectedWindow(exp.start, exp.end)}
                   </Text>
                   {!!exp.instructions && <Text style={styles.itemInstr}>{exp.instructions}</Text>}
                 </View>
