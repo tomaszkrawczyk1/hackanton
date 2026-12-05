@@ -28,7 +28,9 @@ Wartości logiczne w `state` to 0/1. Każda zmiana zwraca `{"ok":true}`, chyba �
   notifs: [{id,title,body,created,read}],
   equipment: string[], budget: int, spent: int, spent_by_category: {kategoria:int},
   wasted: int,   // jedzenie wyrzucone w tym miesiącu: suma cena * left_pct / 100, bez chemii
-  wifi: {connected:false} }
+  guard: {status:"idle"|"counting"|"alarm", deadline:unix|0, delay:int(s),
+          devices: [{id,name,trusted,connected,user_id|null}],   // telefony kont (trusted=1) i urządzenia gości
+          log: [{id,kind,text,created,device_id|null,user_id|null}] } }   // najnowsze 30
 ```
 Kategorie: `nabial uht sery jajka mieso ryby wedliny warzywa owoce pieczywo mrozonki suche napoje sosy slodycze gotowe chemia inne`.
 Alergeny: `gluten, mleko, jaja, orzechy, orzeszki ziemne, soja, ryby, skorupiaki, seler, gorczyca, sezam`.
@@ -61,6 +63,20 @@ Alergeny: `gluten, mleko, jaja, orzechy, orzeszki ziemne, soja, ryby, skorupiaki
 - `POST api/shopping/suggest` → `{items:[{name,price(grosze),reason}], left:int}`: mieści się w pozostałym budżecie, jeszcze nie zapisane
 - `POST api/shopping` `{items:[{name,price,reason}]}`, `PATCH api/shopping/{id}` `{done:bool}`, `DELETE api/shopping/{id}`
 - `POST api/shopping/{id}/fridge`: przenosi odhaczoną pozycję do produktów (serwer przewidzi kategorię i datę). 404, gdy już jej nie ma albo nie jest odhaczona. Nie wlicza się do `spent`.
+
+## Strażnik (symulacja)
+Czujnik drzwi i domowe Wi-Fi są symulowane na serwerze. Każde konto ma jeden telefon (zaufany, nazwa `Telefon: <imię>`), urządzenia gości dodają domownicy.
+Wejście, gdy żaden zaufany telefon nie jest połączony, zaczyna odliczanie (`delay` s, domyślnie 60). Do `deadline`:
+zaufany telefon łączy się z Wi-Fi = w porządku; urządzenie gościa = powiadomienie „Gość w domu”, bez alarmu; nic = alarm.
+Alarm włącza serwer sam (także bez otwartej aplikacji) i wysyła powiadomienie do wszystkich kont. Trwa do `dismiss`.
+`kind` w `log`: `door countdown wifi ok guest alarm dismiss device reset`.
+- `POST api/guard/door`: drzwi otwarte
+- `POST api/guard/wifi` `{id, connected:bool}`: urządzenie łączy się z Wi-Fi albo rozłącza
+- `POST api/guard/devices` `{name}`: nowe urządzenie gościa (2–40 znaków)
+- `DELETE api/guard/devices/{id}`: usuń urządzenie gościa (telefonu konta nie da się usunąć: 404)
+- `POST api/guard/dismiss`: wyłącz alarm (409, gdy nie trwa)
+- `PATCH api/guard` `{delay:int}`: długość odliczania, 10–60 s, dotyczy następnego wejścia
+- `POST api/guard/reset`: wszystko rozłączone, stan `idle`, dziennik wyczyszczony
 
 ## Inne
 - `POST api/push` subskrypcja z `PushSubscription.toJSON()`; payload powiadomienia: `{"title","body"}`
