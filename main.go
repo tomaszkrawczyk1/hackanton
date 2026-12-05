@@ -482,6 +482,10 @@ func (a *app) signin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	return a.signinSession(w, r, id)
+}
+
+func (a *app) signinSession(w http.ResponseWriter, r *http.Request, id int64) error {
 	tx, err := a.db.BeginTx(r.Context(), nil)
 	if err != nil {
 		return err

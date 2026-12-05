@@ -60,6 +60,7 @@ func (a *app) domofonRoutes(m *http.ServeMux, on, ai func(string, handler)) {
 	})
 	on("POST /api/mobile/push", a.registerExpo)
 	on("POST /api/mobile/logout", a.logoutMobile)
+	a.demoLoginRoutes(m)
 	m.HandleFunc("POST /api/mobile/login", func(w http.ResponseWriter, r *http.Request) { v, err := a.loginMobile(r); reply(w, v, err) })
 	m.HandleFunc("GET /api/domofon/events", a.domofonEvents)
 	m.HandleFunc("GET /api/domofon/visits/{id}/live", a.domofonLive)

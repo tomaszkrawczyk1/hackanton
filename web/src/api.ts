@@ -135,7 +135,11 @@ async function request<T>(
   }
 }
 
+export type DemoLoginAccount = { id: number; name: string; role: string; color: string };
+
 export const api = {
+  demoAccounts: () => request<{ accounts: DemoLoginAccount[] }>('api/demo/accounts'),
+  demoLogin: (id: number) => request('api/demo/login', { method: 'POST', json: { id } }),
   getState: () => request<AppState>('api/state'),
 
   login: (name: string, password: string) =>

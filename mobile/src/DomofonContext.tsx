@@ -28,6 +28,7 @@ interface DomofonContextValue {
   toast: { msg: string; tone: 'info' | 'error' } | null;
   setMockMode: (v: boolean) => void;
   setBaseUrl: (url: string) => Promise<void>;
+  loginDemo: (id: number, serverUrl: string) => Promise<void>;
   login: (name: string, password: string, mock: boolean, serverUrl: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshAll: () => Promise<void>;
@@ -108,15 +109,15 @@ export const DomofonProvider: React.FC<{ children: React.ReactNode }> = ({ child
     await setStoredBaseUrl(clean);
   }, []);
 
-  const login = useCallback(
-    async (name: string, password: string, mock: boolean, serverUrl: string) => {
+  const loginWith = useCallback(
+    async (mock: boolean, serverUrl: string, authenticate: () => Promise<{ token: string }>) => {
       const cleanUrl = serverUrl.trim() || DEFAULT_BASE_URL;
       setMockMode(mock);
       setBaseUrlState(cleanUrl);
       await setStoredBaseUrl(cleanUrl);
       configureApi({ mockMode: mock, baseUrl: cleanUrl, token: null });
 
-      const res = await api.mobileLogin(name, password);
+      const res = await authenticate();
       await setStoredToken(res.token);
       configureApi({ token: res.token, mockMode: mock, baseUrl: cleanUrl });
       setToken(res.token);
@@ -263,7 +264,8 @@ export const DomofonProvider: React.FC<{ children: React.ReactNode }> = ({ child
           configureApi({ mockMode: v });
         },
         setBaseUrl,
-        login,
+        login: (name, password, mock, url) => loginWith(mock, url, () => api.mobileLogin(name, password)),
+        loginDemo: (id, url) => loginWith(false, url, () => api.demoLogin(id)),
         logout,
         refreshAll,
         showToast,

@@ -32,6 +32,10 @@ func (a *app) loginMobile(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	return a.mobileSession(r, id)
+}
+
+func (a *app) mobileSession(r *http.Request, id int64) (any, error) {
 	now := time.Now()
 	raw, expires := token(32), now.AddDate(0, 1, 0).Unix()
 	tx, err := a.db.BeginTx(r.Context(), nil)

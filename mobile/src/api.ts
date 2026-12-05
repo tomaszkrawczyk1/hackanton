@@ -64,14 +64,14 @@ export function getAuthHeaders(): Record<string, string> {
 
 async function request<T>(
   path: string,
-  options: { method?: string; json?: unknown; skipAuth?: boolean } = {}
+  options: { method?: string; json?: unknown; skipAuth?: boolean; baseUrl?: string } = {}
 ): Promise<T> {
   const method = options.method ?? 'GET';
-  if (config.mockMode) {
+  if (config.mockMode && options.baseUrl === undefined) {
     return mockRequest<T>(path, method, options.json);
   }
 
-  const base = config.baseUrl.replace(/\/+$/, '');
+  const base = (options.baseUrl ?? config.baseUrl).replace(/\/+$/, '');
   const headers: Record<string, string> = {};
   if (options.json !== undefined) headers['Content-Type'] = 'application/json';
   if (!options.skipAuth && config.token) {
@@ -105,7 +105,13 @@ async function request<T>(
   return data as T;
 }
 
+export type DemoLoginAccount = { id: number; name: string; role: string; color: string };
+
 export const api = {
+  demoAccounts: (baseUrl: string) =>
+    request<{ accounts: DemoLoginAccount[] }>('/api/demo/accounts', { baseUrl, skipAuth: true }),
+  demoLogin: (id: number) =>
+    request<{ token: string }>('/api/mobile/demo/login', { method: 'POST', json: { id }, skipAuth: true }),
   mobileLogin: (name: string, password: string) =>
     request<{ token: string; expires: number }>('/api/mobile/login', {
       method: 'POST',

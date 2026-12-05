@@ -138,7 +138,7 @@ QA potwierdziło WARNING po około 31 s i ALARM po około 41 s, wyciszenie przez
 
 ## Demo z laptopa
 
-Połącz laptop z Tailscale i otwórz [Domownika](http://100.124.70.68:18830/), [panel gościa domofonu](http://100.124.70.68:18830/#domofon-gosc) albo [Expo web](http://100.124.70.68:18832/). Konto kopii demonstracyjnej to `Marta` z hasłem `demo-local-domofon-qa`. Na adresie HTTP przeglądarka może blokować mikrofon i kamerę. W panelu gościa wybierz „Tryb tekstowy”, a w Strażniku „Plik wideo/obraz”.
+Połącz laptop z Tailscale i otwórz [Domownika](http://100.124.70.68:18830/), [panel gościa domofonu](http://100.124.70.68:18830/#domofon-gosc) albo [Expo web](http://100.124.70.68:18832/). Na ekranie logowania wybierz kafelek domownika, np. „Marta · Mama”. Panel gościa otwórz po zalogowaniu. Kafelki są aktywne tylko z `DEMO_LOGINS=1`. Zwykłe konta demonstracyjne dopuszcza lista ID `DEMO_LOGIN_MEMBER_IDS`, ustawiona wyłącznie w kopii demo. Na adresie HTTP przeglądarka może blokować mikrofon i kamerę. W panelu gościa wybierz „Tryb tekstowy”, a w Strażniku „Plik wideo/obraz”.
 
 Logi i restart na srv
 

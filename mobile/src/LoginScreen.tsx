@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,10 +13,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useDomofon } from './DomofonContext';
+import { api, type DemoLoginAccount } from './api';
 import { COLORS, RADIUS } from './theme';
 
 export const LoginScreen: React.FC = () => {
-  const { login, mockMode, baseUrl } = useDomofon();
+  const { login, loginDemo, mockMode, baseUrl } = useDomofon();
   const [name, setName] = useState('Tomek');
   const [password, setPassword] = useState('domownik');
   const [serverUrl, setServerUrl] = useState(baseUrl);
@@ -24,15 +25,32 @@ export const LoginScreen: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const [accounts, setAccounts] = useState<DemoLoginAccount[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    setAccounts([]);
+    if (!useMock && serverUrl.trim()) {
+      void api.demoAccounts(serverUrl.trim()).then(({ accounts }) => {
+        if (active) setAccounts(accounts);
+      }).catch(() => undefined);
+    }
+    return () => { active = false; };
+  }, [serverUrl, useMock]);
+
   async function handleSubmit() {
     if (!name.trim()) {
       setError('Podaj swoje imię.');
       return;
     }
+    await authenticate(() => login(name.trim(), password, useMock, serverUrl));
+  }
+
+  async function authenticate(action: () => Promise<void>) {
     setError('');
     setBusy(true);
     try {
-      await login(name.trim(), password, useMock, serverUrl);
+      await action();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się zalogować.');
     } finally {
@@ -55,6 +73,22 @@ export const LoginScreen: React.FC = () => {
         </View>
 
         <View style={styles.card}>
+          {!useMock && accounts.length > 0 && (
+            <>
+              <Text style={styles.label}>Wybierz domownika</Text>
+              <View style={styles.accounts}>
+                {accounts.map(({ id, name, role, color }) => (
+                  <Pressable key={id} style={styles.account} accessibilityRole="button"
+                    accessibilityLabel={`${name} · ${role}`} disabled={busy}
+                    onPress={() => void authenticate(() => loginDemo(id, serverUrl))}>
+                    <Text style={[styles.avatar, { backgroundColor: color }]}>{name[0]}</Text>
+                    <Text style={styles.switchTitle}>{name}</Text>
+                    <Text style={styles.switchSub}>{role}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
           <Text style={styles.label}>Imię domownika</Text>
           <TextInput
             style={styles.input}
@@ -159,6 +193,15 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     padding: 20,
     gap: 12,
+  },
+  accounts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  account: {
+    alignItems: 'center', minWidth: 68, padding: 8, gap: 2,
+    borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.sm,
+  },
+  avatar: {
+    width: 26, height: 26, lineHeight: 26, borderRadius: 13,
+    textAlign: 'center', color: '#fff', fontWeight: '700', overflow: 'hidden',
   },
   label: {
     fontSize: 13,
