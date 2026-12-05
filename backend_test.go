@@ -255,6 +255,7 @@ func TestChatStateAndRecipeValidation(t *testing.T) {
 }
 
 func TestWrongModelTypesReturnGatewayError(t *testing.T) {
+	t.Setenv("CHAT_AGENT", "legacy-llm")
 	a := testAPIApp(t, "2026-03-26 12:00")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"{\"reply\":123}"}}]}`)

@@ -116,6 +116,7 @@ func main() {
 	defer stop()
 	go a.loop(ctx)
 	go a.guardLoop(ctx)
+	go a.agentLoop(ctx)
 	srv := &http.Server{Addr: env("ADDR", "127.0.0.1:8797"), Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 60 * time.Second}
 	go func() {
 		<-ctx.Done()
@@ -329,7 +330,9 @@ func (a *app) routes() http.Handler {
 	on("DELETE /api/meals/{id}", a.del("meals"))
 	on("POST /api/events", a.addEvent)
 	on("DELETE /api/events/{id}", a.deleteEvent)
-	ai("POST /api/chat", a.chat)
+	ai("POST /api/chat", a.householdChat)
+	on("GET /api/chat/history", a.householdHistory)
+	m.HandleFunc("POST /internal/agent/mcp", a.houseMCP)
 	ai("POST /api/shopping/suggest", a.suggest)
 	on("POST /api/shopping", a.addShopping)
 	on("PATCH /api/shopping/{id}", a.patchShopping)

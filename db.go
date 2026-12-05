@@ -41,7 +41,7 @@ func openDB(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + domofonSchema); err != nil {
+	if _, err := db.Exec(schema + domofonSchema + houseAgentSchema); err != nil {
 		db.Close()
 		return nil, err
 	}

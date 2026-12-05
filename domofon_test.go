@@ -284,6 +284,7 @@ func TestLateDomofonReplyAndCallAuthorization(t *testing.T) {
 }
 
 func TestChatTodayGuestWindowStartsImmediately(t *testing.T) {
+	t.Setenv("CHAT_AGENT", "legacy-llm")
 	a := testAPIApp(t, "2026-03-26 12:00")
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		answer := `{"reply":"Mogę zapisać wizytę.","actions":[{"type":"expected","action":"leave_package","name":"InPost","instructions":"U sąsiada spod 4","start":"2026-03-26T12:15","end":"2026-03-26T20:00"}]}`
