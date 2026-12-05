@@ -1,4 +1,5 @@
 import React from 'react';
+import '../src/geofence';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Slot } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';

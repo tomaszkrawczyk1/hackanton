@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
   Modal,
@@ -15,6 +15,20 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { api, getAuthHeaders, guardIncidentClipUrl } from '../../src/api';
 import { useDomofon } from '../../src/DomofonContext';
+import {
+  DEFAULT_HOME_RADIUS_M,
+  evaluatePositionAgainstZone,
+  MAX_CREDIBLE_ACCURACY_M,
+  startNativeGeofencing,
+  stopNativeGeofencing,
+} from '../../src/geofence';
+import {
+  getStoredGeofenceOptIn,
+  getStoredHomeZone,
+  setStoredGeofenceOptIn,
+  setStoredHomeZone,
+  type HomeZone,
+} from '../../src/storage';
 import { COLORS, RADIUS } from '../../src/theme';
 import type { GuardCameraConfig, GuardIncident } from '../../src/types';
 
@@ -46,10 +60,13 @@ export default function GuardScreen() {
   });
   const [camDirty, setCamDirty] = useState(false);
 
-  // Geofence GPS opt-in state
+  // Geofence GPS opt-in & local home zone state
+  const [homeZone, setHomeZone] = useState<HomeZone | null>(null);
   const [gpsOptIn, setGpsOptIn] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string>('Wyłączony (opt-in)');
   const [lastInside, setLastInside] = useState<boolean | null>(null);
+  const webWatchIdRef = useRef<number | null>(null);
+  const lastSentInsideRef = useRef<boolean | null>(null);
 
   useEffect(() => {
     if (guardCamera && !camDirty) {
@@ -90,63 +107,226 @@ export default function GuardScreen() {
     }
   }
 
-  async function sendGpsPresence(inside: boolean, accuracy = 12) {
+  const evaluateAndReportGps = useCallback(
+    async (
+      zone: HomeZone,
+      coords: { latitude: number; longitude: number; accuracy?: number | null },
+      timestampMs?: number,
+      onlyOnTransition = false
+    ) => {
+      const evalRes = evaluatePositionAgainstZone(zone, coords, timestampMs);
+      if (!evalRes.valid) {
+        setGpsStatus(evalRes.reason ?? 'Pozycja GPS odrzucona (niska dokładność / nieaktualna).');
+        return;
+      }
+      if (onlyOnTransition && lastSentInsideRef.current === evalRes.inside) {
+        setGpsStatus(
+          `${Platform.OS === 'web' ? 'Web foreground' : 'GPS'}: ${evalRes.inside ? 'w strefie' : 'poza strefą'} (${Math.round(evalRes.distanceM)} m, ±${Math.round(evalRes.accuracy)} m)`
+        );
+        return;
+      }
+      try {
+        await api.postGuardPresence({
+          inside: evalRes.inside,
+          observed_at: evalRes.observedAt,
+          accuracy: evalRes.accuracy,
+          source: 'gps',
+        });
+        lastSentInsideRef.current = evalRes.inside;
+        setLastInside(evalRes.inside);
+        setGpsStatus(
+          `${Platform.OS === 'web' ? 'Web foreground' : 'GPS'}: ${evalRes.inside ? 'w strefie' : 'poza strefą'} (${Math.round(evalRes.distanceM)} m, ±${Math.round(evalRes.accuracy)} m)`
+        );
+        await refreshAll();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Błąd wysyłki obecności GPS.', 'error');
+      }
+    },
+    [refreshAll, showToast]
+  );
+
+  const stopWebWatch = useCallback(() => {
+    if (Platform.OS === 'web' && webWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(webWatchIdRef.current);
+      webWatchIdRef.current = null;
+    }
+  }, []);
+
+  const startWebWatch = useCallback(
+    (zone: HomeZone) => {
+      stopWebWatch();
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        setGpsStatus('Brak geolokalizacji w przeglądarce — użyj przycisków demo.');
+        return;
+      }
+      setGpsStatus('Aktywny (web foreground fallback — bez działania w tle)');
+      webWatchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          void evaluateAndReportGps(zone, pos.coords, pos.timestamp, true);
+        },
+        () => {
+          setGpsStatus('Odmowa lub błąd GPS w przeglądarce.');
+        },
+        { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 }
+      );
+    },
+    [evaluateAndReportGps, stopWebWatch]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [zone, optIn] = await Promise.all([getStoredHomeZone(), getStoredGeofenceOptIn()]);
+      if (cancelled) return;
+      setHomeZone(zone);
+      setGpsOptIn(optIn && zone !== null);
+      if (optIn && zone) {
+        if (Platform.OS === 'web') {
+          startWebWatch(zone);
+        } else {
+          const res = await startNativeGeofencing(zone);
+          if (!cancelled) {
+            setGpsStatus(res.ok ? `Geofence w tle aktywny (promień ${zone.radius} m)` : (res.error ?? 'Błąd geofence'));
+          }
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      stopWebWatch();
+    };
+  }, [startWebWatch, stopWebWatch]);
+
+  async function handleSetHomeZoneHere() {
+    setBusyId('set-home');
+    try {
+      let lat: number;
+      let lon: number;
+      let acc: number | null;
+
+      if (Platform.OS === 'web') {
+        if (!navigator.geolocation) {
+          showToast('Brak geolokalizacji w przeglądarce.', 'error');
+          return;
+        }
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 15000,
+          })
+        );
+        lat = pos.coords.latitude;
+        lon = pos.coords.longitude;
+        acc = pos.coords.accuracy;
+      } else {
+        const fg = await Location.requestForegroundPermissionsAsync();
+        if (fg.status !== 'granted') {
+          showToast('Przyznaj uprawnienia lokalizacji, aby zapisać strefę domu.', 'error');
+          return;
+        }
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        lat = loc.coords.latitude;
+        lon = loc.coords.longitude;
+        acc = loc.coords.accuracy;
+      }
+
+      if (acc === null || !Number.isFinite(acc) || acc <= 0 || acc > MAX_CREDIBLE_ACCURACY_M) {
+        showToast(
+          `Zbyt niska dokładność GPS (±${acc ? Math.round(acc) : '?'} m > ${MAX_CREDIBLE_ACCURACY_M} m). Spróbuj ponownie.`,
+          'error'
+        );
+        return;
+      }
+
+      const nextZone: HomeZone = {
+        latitude: lat,
+        longitude: lon,
+        radius: DEFAULT_HOME_RADIUS_M,
+        updatedAt: Math.floor(Date.now() / 1000),
+      };
+      await setStoredHomeZone(nextZone);
+      setHomeZone(nextZone);
+      lastSentInsideRef.current = null;
+      showToast(`Zapisano strefę domu lokalnie (promień ${nextZone.radius} m, ±${Math.round(acc)} m).`);
+
+      if (gpsOptIn) {
+        if (Platform.OS === 'web') {
+          startWebWatch(nextZone);
+        } else {
+          await startNativeGeofencing(nextZone);
+          setGpsStatus(`Geofence w tle aktywny (promień ${nextZone.radius} m)`);
+        }
+      }
+    } catch {
+      showToast('Nie udało się pobrać pozycji GPS do ustawienia strefy.', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function sendDemoPresence(inside: boolean, accuracy = 12) {
     setBusyId(`gps-${inside}`);
     try {
       await api.postGuardPresence({
         inside,
         observed_at: Math.floor(Date.now() / 1000),
         accuracy,
-        source: 'gps',
+        source: 'gps-demo',
       });
       setLastInside(inside);
       setGpsStatus(
-        `Wysłano GPS: ${inside ? 'w strefie domu' : 'poza domem'} (±${Math.round(accuracy)} m)`
+        `Demo (gps-demo): ${inside ? 'w strefie domu' : 'poza domem'} (±${Math.round(accuracy)} m)`
       );
       await refreshAll();
-      showToast(inside ? 'GPS: w domu' : 'GPS: poza domem');
+      showToast(inside ? 'DEMO: w domu' : 'DEMO: poza domem');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Błąd wysyłki obecności GPS.', 'error');
+      showToast(err instanceof Error ? err.message : 'Błąd wysyłki obecności demo.', 'error');
     } finally {
       setBusyId(null);
     }
   }
 
   async function toggleGpsOptIn(next: boolean) {
-    setGpsOptIn(next);
     if (!next) {
+      setGpsOptIn(false);
+      await setStoredGeofenceOptIn(false);
+      stopWebWatch();
+      await stopNativeGeofencing();
       setGpsStatus('Wyłączony (opt-in)');
       return;
     }
 
+    if (!homeZone) {
+      setGpsOptIn(false);
+      await setStoredGeofenceOptIn(false);
+      setGpsStatus('Najpierw kliknij „Ustaw strefę domu tutaj”.');
+      showToast('Najpierw ustaw lokalną strefę domu.', 'error');
+      return;
+    }
+
+    setGpsOptIn(true);
+    await setStoredGeofenceOptIn(true);
+
     if (Platform.OS === 'web') {
-      if (!navigator.geolocation) {
-        setGpsStatus('Brak geolokalizacji w przeglądarce — użyj przycisków demo.');
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          void sendGpsPresence(true, pos.coords.accuracy || 15);
-        },
-        () => {
-          setGpsStatus('Odmowa dostępu GPS — użyj przycisków symulacji poniżej.');
-        }
-      );
+      startWebWatch(homeZone);
       return;
     }
 
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
+      const res = await startNativeGeofencing(homeZone);
+      if (!res.ok) {
         setGpsOptIn(false);
-        setGpsStatus('Brak uprawnień lokalizacji.');
-        showToast('Przyznaj uprawnienia lokalizacji dla geofence.', 'error');
+        await setStoredGeofenceOptIn(false);
+        setGpsStatus(res.error ?? 'Brak uprawnień geofence.');
+        showToast(res.error ?? 'Przyznaj uprawnienia lokalizacji w tle.', 'error');
         return;
       }
+      setGpsStatus(`Geofence w tle aktywny (promień ${homeZone.radius} m)`);
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      await sendGpsPresence(true, loc.coords.accuracy ?? 15);
+      await evaluateAndReportGps(homeZone, loc.coords, loc.timestamp, false);
     } catch {
-      setGpsStatus('Nie udało się pobrać pozycji GPS — użyj przycisków symulacji.');
+      setGpsStatus('Nie udało się uruchomić natywnego geofence.');
     }
   }
 
@@ -272,6 +452,28 @@ export default function GuardScreen() {
             />
           </View>
 
+          <View style={styles.zoneBox}>
+            <View style={styles.flex1}>
+              <Text style={styles.zoneTitle}>
+                {homeZone
+                  ? `Strefa domu zapisana lokalnie (promień ${homeZone.radius} m)`
+                  : 'Strefa domu nieustawiona'}
+              </Text>
+              <Text style={styles.itemSub}>
+                {homeZone
+                  ? `Zaktualizowano: ${formatUnix(homeZone.updatedAt)} · współrzędne pozostają wyłącznie na urządzeniu`
+                  : 'Zapisz lokalnie punkt odniesienia, zanim włączysz geofence.'}
+              </Text>
+            </View>
+            <Pressable
+              style={[styles.btnSecondarySm, busyId !== null && styles.btnDisabled]}
+              disabled={busyId !== null}
+              onPress={() => void handleSetHomeZoneHere()}
+            >
+              <Text style={styles.btnSecText}>Ustaw strefę domu tutaj</Text>
+            </Pressable>
+          </View>
+
           <View style={styles.btnRow}>
             <Pressable
               style={[
@@ -280,10 +482,10 @@ export default function GuardScreen() {
                 busyId !== null && styles.btnDisabled,
               ]}
               disabled={busyId !== null}
-              onPress={() => void sendGpsPresence(true, 10)}
+              onPress={() => void sendDemoPresence(true, 10)}
             >
               <Text style={[styles.geoBtnText, lastInside === true && styles.geoBtnTextActive]}>
-                Symuluj: W domu (GPS)
+                Symuluj: W domu (DEMO)
               </Text>
             </Pressable>
             <Pressable
@@ -293,10 +495,10 @@ export default function GuardScreen() {
                 busyId !== null && styles.btnDisabled,
               ]}
               disabled={busyId !== null}
-              onPress={() => void sendGpsPresence(false, 18)}
+              onPress={() => void sendDemoPresence(false, 18)}
             >
               <Text style={[styles.geoBtnText, lastInside === false && styles.geoBtnTextActive]}>
-                Symuluj: Poza domem
+                Symuluj: Poza domem (DEMO)
               </Text>
             </Pressable>
           </View>
@@ -706,4 +908,16 @@ const styles = StyleSheet.create({
   callingBox: { alignItems: 'center', gap: 10, paddingVertical: 8 },
   callingTitle: { fontSize: 17, fontWeight: '800', color: COLORS.urgent },
   callingSub: { fontSize: 13, color: COLORS.inkMuted, textAlign: 'center' },
+  zoneBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.bgApp,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  zoneTitle: { fontSize: 13, fontWeight: '700', color: COLORS.ink },
 });

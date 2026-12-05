@@ -27,7 +27,16 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Domownik używa lokalizacji w tle, aby automatycznie wykrywać wyjście i powrót do strefy domu.",
+          "locationWhenInUsePermission": "Domownik potrzebuje lokalizacji, aby zapisać strefę domu (lokalnie na urządzeniu).",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ]
     ]
   }
 }
