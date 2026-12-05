@@ -61,11 +61,13 @@ export const DomofonGuestView: React.FC<DomofonGuestViewProps> = ({ onBack }) =>
   const [inputText, setInputText] = useState('');
   const [sendingText, setSendingText] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
 
   // Token stays strictly in memory (never localStorage).
   const tokenRef = useRef<string>('');
   const visitIdRef = useRef<number | null>(null);
+  const fallbackActiveRef = useRef(false);
   const wsRef = useRef<WebSocket | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
@@ -212,9 +214,11 @@ export const DomofonGuestView: React.FC<DomofonGuestViewProps> = ({ onBack }) =>
 
   async function startVisit() {
     setErrorMsg('');
+    setInfoMsg('');
     setDoorOpened(false);
     setLiveDraft('');
     setTranscript([]);
+    fallbackActiveRef.current = false;
     setPhase('connecting');
 
     try {
@@ -282,6 +286,21 @@ export const DomofonGuestView: React.FC<DomofonGuestViewProps> = ({ onBack }) =>
               text: 'Przekaźnik zamka uruchomiony — drzwi otwarte!',
               at: Number(msg.opened ?? Math.floor(Date.now() / 1000)),
             });
+          } else if (type === 'domofon.fallback') {
+            const fallbackText =
+              typeof msg.message === 'string' && msg.message.trim()
+                ? msg.message
+                : 'Limit lub koniec sesji głosowej — przełączono płynnie na tryb tekstowy.';
+            fallbackActiveRef.current = true;
+            setInfoMsg(fallbackText);
+            setMode('text');
+            setPhase('ready');
+            appendEntry({
+              role: 'system',
+              text: fallbackText,
+              at: Math.floor(Date.now() / 1000),
+            });
+            cleanupMediaAndWs();
           } else if (type === 'error') {
             const errObj = msg.error as { message?: string } | undefined;
             setErrorMsg(errObj?.message || 'Błąd połączenia z asystentem głosowym.');
@@ -292,12 +311,19 @@ export const DomofonGuestView: React.FC<DomofonGuestViewProps> = ({ onBack }) =>
       };
 
       ws.onerror = () => {
-        setErrorMsg('Nie udało się połączyć z dźwiękiem na żywo. Przełącz na tryb tekstowy.');
+        if (!fallbackActiveRef.current) {
+          setErrorMsg('Nie udało się połączyć z dźwiękiem na żywo. Przełącz na tryb tekstowy.');
+        }
       };
 
       ws.onclose = () => {
         setWsConnected(false);
-        setPhase((prev) => (prev === 'ended' ? 'ended' : 'ended'));
+        if (fallbackActiveRef.current) {
+          fallbackActiveRef.current = false;
+          cleanupMediaAndWs();
+          return;
+        }
+        setPhase('ended');
         cleanupMediaAndWs();
       };
     } catch (err) {
@@ -397,6 +423,7 @@ export const DomofonGuestView: React.FC<DomofonGuestViewProps> = ({ onBack }) =>
   }
 
   function resetPanel() {
+    fallbackActiveRef.current = false;
     cleanupMediaAndWs();
     tokenRef.current = '';
     visitIdRef.current = null;
@@ -405,6 +432,7 @@ export const DomofonGuestView: React.FC<DomofonGuestViewProps> = ({ onBack }) =>
     setLiveDraft('');
     setDoorOpened(false);
     setErrorMsg('');
+    setInfoMsg('');
     setPhase('idle');
   }
 
@@ -455,6 +483,12 @@ export const DomofonGuestView: React.FC<DomofonGuestViewProps> = ({ onBack }) =>
               <strong>DRZWI OTWARTE</strong>
               <span>Zamek odblokowany — zapraszamy na klatkę</span>
             </div>
+          </div>
+        )}
+
+        {infoMsg && (
+          <div className="domofon-guest-info" role="status">
+            {infoMsg}
           </div>
         )}
 

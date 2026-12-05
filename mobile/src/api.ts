@@ -132,10 +132,13 @@ export const api = {
   deleteEvent: (id: number) =>
     request<{ ok: boolean }>(`/api/events/${id}`, { method: 'DELETE' }),
 
-  chat: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
+  chat: (messages: { role: 'user' | 'assistant'; content: string }[], sessionId?: string) =>
     request<{ reply: string; actions: ChatAction[] }>('/api/chat', {
       method: 'POST',
-      json: { messages: messages.slice(-10) },
+      json: {
+        messages: messages.slice(-10),
+        ...(sessionId ? { session_id: sessionId } : {}),
+      },
     }),
 
   getDomofon: () => request<DomofonState>('/api/domofon'),
