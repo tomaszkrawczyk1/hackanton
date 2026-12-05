@@ -254,6 +254,32 @@ func TestChatStateAndRecipeValidation(t *testing.T) {
 	}
 }
 
+func TestListEventsRangeAndPrivacy(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	day := int64(86400)
+	base := a.now().Unix() + 100*day
+	execTestSQL(t, a, `INSERT INTO events(user_id,title,start,end,source,hidden) VALUES
+		(2,'PrywatnaNazwa',?,?,'ics',0),(2,'Kino',?,?,'manual',0),(1,'Ukryte',?,?,'ics',1),(1,'Wcześniej',?,?,'manual',0)`,
+		base, base+3600, base+7200, base+9000, base, base+3600, base-2*day, base-day)
+	w := apiRequest(a, "GET", fmt.Sprintf("/api/events?from=%d&to=%d", base-day, base+day), "", 1)
+	var out struct{ Events []struct{ Title string } }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil {
+		t.Fatal(w.Code, w.Body)
+	}
+	var titles []string
+	for _, e := range out.Events {
+		titles = append(titles, e.Title)
+	}
+	if strings.Join(titles, ",") != "Zajęte,Kino" {
+		t.Fatalf("wpisy: %v", titles)
+	}
+	for _, q := range []string{"", "from=10&to=5", fmt.Sprintf("from=0&to=%d", 63*day), "from=a&to=1"} {
+		if w := apiRequest(a, "GET", "/api/events?"+q, "", 1); w.Code != 400 {
+			t.Fatalf("%q: %d", q, w.Code)
+		}
+	}
+}
+
 func TestWrongModelTypesReturnGatewayError(t *testing.T) {
 	a := testAPIApp(t, "2026-03-26 12:00")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

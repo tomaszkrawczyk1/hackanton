@@ -322,6 +322,7 @@ func (a *app) routes() http.Handler {
 	on("POST /api/dinner", a.dinner)
 	on("POST /api/meals", a.addMeal)
 	on("DELETE /api/meals/{id}", a.del("meals"))
+	on("GET /api/events", a.listEvents)
 	on("POST /api/events", a.addEvent)
 	on("DELETE /api/events/{id}", a.deleteEvent)
 	ai("POST /api/chat", a.chat)

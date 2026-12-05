@@ -12,6 +12,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -181,9 +182,24 @@ func (a *app) state(w http.ResponseWriter, r *http.Request, u *user) (any, error
 	if out["notifs"], err = a.rows("SELECT id,title,body,created,read FROM notifs WHERE user_id=? ORDER BY id DESC LIMIT 30", u.ID); err != nil {
 		return nil, err
 	}
-	out["events"], err = a.rows(`SELECT id,user_id,CASE WHEN source='ics' AND user_id<>? THEN 'Zajęte' ELSE title END title,start,end,source
-		FROM events WHERE hidden=0 AND end>? AND start<? ORDER BY start`, u.ID, now.AddDate(0, 0, -8).Unix(), now.AddDate(0, 0, 60).Unix())
+	out["events"], err = a.eventsBetween(u.ID, now.AddDate(0, 0, -8).Unix(), now.AddDate(0, 0, 60).Unix())
 	return out, err
+}
+
+// Tytuły wpisów z cudzych kalendarzy ICS są prywatne.
+func (a *app) eventsBetween(viewer, from, to int64) ([]map[string]any, error) {
+	return a.rows(`SELECT id,user_id,CASE WHEN source='ics' AND user_id<>? THEN 'Zajęte' ELSE title END title,start,end,source
+		FROM events WHERE hidden=0 AND end>? AND start<? ORDER BY start`, viewer, from, to)
+}
+
+func (a *app) listEvents(w http.ResponseWriter, r *http.Request, u *user) (any, error) {
+	from, err1 := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
+	to, err2 := strconv.ParseInt(r.URL.Query().Get("to"), 10, 64)
+	if err1 != nil || err2 != nil || to <= from || to-from > 62*86400 {
+		return nil, bad("Nieprawidłowy zakres dat.")
+	}
+	events, err := a.eventsBetween(u.ID, from, to)
+	return map[string]any{"events": events}, err
 }
 
 func (a *app) patchMe(w http.ResponseWriter, r *http.Request, u *user) (any, error) {
