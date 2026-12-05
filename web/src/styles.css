@@ -2287,6 +2287,109 @@ p {
   height: auto;
   margin: 0 auto;
   font-family: var(--font-cond);
+  /* 2.5D: the drawing sways gently in perspective */
+  transform-origin: 50% 92%;
+  animation: gh-sway 7s ease-in-out infinite;
+}
+
+.guard-house--alarm {
+  animation: gh-shake 0.45s linear infinite;
+}
+
+.gh-shadow {
+  fill: var(--ink);
+  opacity: 0.08;
+}
+
+.gh-side {
+  fill: var(--surface-tint);
+  stroke: var(--g-main);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transition: stroke 200ms;
+}
+
+.gh-roof-side {
+  fill: color-mix(in srgb, var(--g-main) 35%, var(--surface));
+  stroke: var(--g-main);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transition: fill 200ms, stroke 200ms;
+}
+
+.gh-door--open .gh-door-panel {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: gh-door-swing 450ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.gh-device {
+  animation: gh-pop 380ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+.gh-person {
+  fill: var(--accent);
+  stroke: #ffffff;
+  stroke-width: 1.2;
+}
+
+.gh-leg {
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  transform-origin: 0 -10px;
+  animation: gh-leg 0.6s ease-in-out infinite alternate;
+}
+
+.gh-leg--b {
+  animation-direction: alternate-reverse;
+}
+
+.gh-person-bob {
+  animation: gh-bob 0.3s ease-in-out infinite alternate;
+}
+
+.gh-person--guest {
+  fill: var(--surface);
+  stroke: var(--ink-muted);
+  stroke-dasharray: 2.5 1.5;
+}
+
+.gh-walker {
+  animation: gh-walk 8s linear infinite;
+}
+
+.gh-person--intruder {
+  fill: #26323d;
+  stroke: #ffffff;
+}
+
+.gh-person--intruder .gh-leg {
+  stroke: #26323d;
+  animation-duration: 0.45s;
+}
+
+.gh-intruder-mask {
+  fill: #ffffff;
+}
+
+.gh-intruder-mark {
+  fill: var(--g-strong);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* Walks in through the door once, then creeps around just inside it */
+.gh-intruder-enter {
+  animation: gh-enter 2.4s ease-out both;
+}
+
+.gh-intruder-sneak {
+  animation: gh-sneak 5s ease-in-out 2.4s infinite;
+}
+
+.guard-house--alarm .gh-intruder-mark {
+  animation: gh-wave 0.6s ease-in-out infinite;
 }
 
 .gh-ground {
@@ -2449,6 +2552,110 @@ p {
   }
   50% {
     opacity: 1;
+  }
+}
+
+@keyframes gh-sway {
+  0%,
+  100% {
+    transform: perspective(900px) rotateY(-7deg) rotateX(3deg);
+  }
+  50% {
+    transform: perspective(900px) rotateY(5deg) rotateX(5deg) translateY(-3px);
+  }
+}
+
+@keyframes gh-shake {
+  0%,
+  100% {
+    transform: perspective(900px) rotateY(-4deg) translateX(0);
+  }
+  25% {
+    transform: perspective(900px) rotateY(-4deg) translateX(-3px) rotate(-0.6deg);
+  }
+  75% {
+    transform: perspective(900px) rotateY(-4deg) translateX(3px) rotate(0.6deg);
+  }
+}
+
+@keyframes gh-door-swing {
+  from {
+    transform: scaleX(0.05);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes gh-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gh-walk {
+  0% {
+    transform: translateX(0) scaleX(1);
+  }
+  46% {
+    transform: translateX(var(--walk, 60px)) scaleX(1);
+  }
+  50% {
+    transform: translateX(var(--walk, 60px)) scaleX(-1);
+  }
+  96% {
+    transform: translateX(0) scaleX(-1);
+  }
+  100% {
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+@keyframes gh-leg {
+  from {
+    transform: rotate(-22deg);
+  }
+  to {
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes gh-bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes gh-enter {
+  from {
+    transform: translateX(-120px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes gh-sneak {
+  0%,
+  100% {
+    transform: translateX(0) scaleX(1);
+  }
+  45% {
+    transform: translateX(50px) scaleX(1);
+  }
+  50% {
+    transform: translateX(50px) scaleX(-1);
+  }
+  95% {
+    transform: translateX(0) scaleX(-1);
   }
 }
 
@@ -3093,6 +3300,12 @@ p {
   .tab-dot--alarm,
   .guard-status--alarm .guard-status-icon,
   .gh-wave--live,
+  .guard-house,
+  .gh-leg,
+  .gh-person-bob,
+  .gh-walker,
+  .gh-intruder-sneak,
+  .gh-intruder-mark,
   .alarm-icon,
   .demo-step--now,
   .spinner {
