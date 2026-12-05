@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -215,3 +216,13 @@ func (a *app) askChat(ctx context.Context, session string, out any, msgs []msg) 
 	}
 	return parseChatResult(result, out)
 }
+
+// A date-only announcement covers the rest of the day. A bare number such
+// as an apartment number is not a time. Preserve explicit hours and day parts.
+func todayWithoutTime(text string) bool {
+	key := " " + visitorKey(text) + " "
+	return (strings.Contains(key, " dzis ") || strings.Contains(key, " dzisiaj ")) && !visitTimeHint.MatchString(key) && !visitClock.MatchString(text)
+}
+
+var visitTimeHint = regexp.MustCompile(`\b(jutro|pojutrze|rano|wieczorem|poludnie|poludniu|polnocy|godzin[a-z]*|polgodzin[a-z]*|kwadrans|poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele)\b|\b(o|okolo|po|przed|od|do|miedzy|za) [0-9]`)
+var visitClock = regexp.MustCompile(`\b[0-9]{1,2}[:.][0-9]{2}\b`)

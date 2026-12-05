@@ -233,17 +233,20 @@ Gdy czegoś brakuje w domu, możesz zaproponować shopping. Nie proponuj produkt
 Nie proponuj dań ani przepisów: odeślij do zakładki Kucharz, która sprawdza alergeny.
 Przykład: "mam jutro zajęcia do 16" -> {"reply":"Jutro zajęcia od 8:00 do 16:00. Dodać do kalendarza?","actions":[{"type":"event","title":"Zajęcia","start":"<jutro>T08:00","end":"<jutro>T16:00"}]}
 To tylko propozycje do zatwierdzenia przyciskiem, więc nie pisz, że coś już zapisano.
-Dla zapowiedzi gościa użyj expected z name (krótka nazwa np. InPost lub koleżanki Zosi), purpose, start/end (lokalne ISO, odpowiednie okno, przy "dziś" reszta dnia), action open/leave_package/message i instructions.
+Dla zapowiedzi gościa użyj expected z name (krótka nazwa np. InPost lub koleżanki Zosi), purpose, start/end (lokalne ISO), action open/leave_package/message i instructions. Przy "dziś" bez konkretnej godziny ustaw start na teraz, bez zaokrąglania w górę, a end na początek jutra. W reply napisz wtedy "dziś" zamiast wymieniać godziny.
 Użyj open tylko przy wyraźnej zgodzie rozmówcy na wpuszczenie. Użyj leave_package przy instrukcji zostawienia paczki.
 Dla planów tygodniowych użyj schedule z weekday 1–7 (poniedziałek=1), title, start/end HH:MM i status home/away.
 Dla jednorazowego pobytu w domu ustaw event.status=home. Inne wpisy mają event.status=away.
 Gdy domownik odpowiada na widoczne pytanie domofonu użyj domofon_reply z id i text.
 Użyj narzędzia propose_actions. Gdy narzędzie jest niedostępne zwróć wyłącznie JSON: {"reply":"","actions":[{"type":"event","title":"","start":"RRRR-MM-DDTHH:MM","end":"RRRR-MM-DDTHH:MM"},{"type":"cancel","id":1},{"type":"shopping","name":""}]}
 ` + b.String()}}
+	lastUser := ""
 	for _, m := range in.Messages {
 		role := "user"
 		if m.Role == "assistant" {
 			role = "assistant"
+		} else {
+			lastUser = clip(m.Content, 1000)
 		}
 		ms = append(ms, msg{role, clip(m.Content, 1000)})
 	}
@@ -277,8 +280,12 @@ Użyj narzędzia propose_actions. Gdy narzędzie jest niedostępne zwróć wył�
 			}
 		case "expected":
 			in := expectedInput{x.Name, x.Purpose, x.Start, x.End, x.Action, x.Instructions}
+			if todayWithoutTime(lastUser) {
+				in.Start = now.Format("2006-01-02T15:04")
+				in.End = now.AddDate(0, 0, 1).Format(time.DateOnly) + "T00:00"
+			}
 			if _, _, err := a.validateExpected(in); err == nil {
-				acts = append(acts, map[string]any{"type": x.Type, "name": x.Name, "purpose": x.Purpose, "start": x.Start, "end": x.End, "action": x.Action, "instructions": x.Instructions})
+				acts = append(acts, map[string]any{"type": x.Type, "name": x.Name, "purpose": x.Purpose, "start": in.Start, "end": in.End, "action": x.Action, "instructions": x.Instructions})
 			}
 		case "schedule":
 			in := scheduleInput{x.Weekday, x.Start, x.End, x.Title, x.Status}

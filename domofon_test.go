@@ -277,3 +277,23 @@ func TestLateDomofonReplyAndCallAuthorization(t *testing.T) {
 		t.Fatal(lines)
 	}
 }
+
+func TestChatTodayGuestWindowStartsImmediately(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		answer := `{"reply":"Mogę zapisać wizytę.","actions":[{"type":"expected","action":"leave_package","name":"InPost","instructions":"U sąsiada spod 4","start":"2026-03-26T12:15","end":"2026-03-26T20:00"}]}`
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": answer}}}})
+	}))
+	defer model.Close()
+	a.llm = model.URL
+	for _, tc := range []struct{ text, start, end string }{
+		{"Dzisiaj przyjdzie InPost, zostaw paczkę u sąsiada spod 4.", "2026-03-26T12:00", "2026-03-27T00:00"},
+		{"Dziś o 12:15 przyjdzie InPost.", "2026-03-26T12:15", "2026-03-26T20:00"},
+	} {
+		body := fmt.Sprintf(`{"messages":[{"role":"user","content":%q}]}`, tc.text)
+		res := apiRequest(a, "POST", "/api/chat", body, 1)
+		if res.Code != 200 || !strings.Contains(res.Body.String(), tc.start) || !strings.Contains(res.Body.String(), tc.end) {
+			t.Fatal(res.Code, res.Body)
+		}
+	}
+}
