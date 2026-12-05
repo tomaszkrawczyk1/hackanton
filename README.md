@@ -1,62 +1,124 @@
 # Domownik
 
-Domownik to aplikacja do wspólnego prowadzenia domu. Łączy prosty serwer Go i bazę SQLite z interfejsem webowym w React.
+Domownik to system domowy łączący serwer Go + SQLite, panel webowy React (neo-brutalizm `v02`) oraz aplikację mobilną Expo (`mobile/`).
 
-- Zeskanuj zdjęcie paragonu, popraw rozpoznane pozycje i dodaj je do domowej lodówki.
-- Śledź terminy ważności, zawartość lodówki, listę zakupów i budżet.
-- Proś AI o przepisy uwzględniające zapasy, diety, alergie i dostępny sprzęt.
-- Korzystaj ze wspólnego kalendarza, importu ICS, czatu i powiadomień.
+## Główne funkcje
 
-[Otwórz działającego Domownika](https://dashboard.zxcvbnms.dev/)
+- **Domofon AI** — rozmowa z gościem przy drzwiach w trybie głosowym (Gemini Live WebSocket) lub tekstowym (function calling), rozpoznawanie zapowiedzianych wizyt, powiadomienia i zdalne otwieranie drzwi z aplikacji.
+- **Strażnik** — wykrywanie włamań łączące czujnik drzwi/kamerę (ROI + nagrania, detekcja gestu machania MoViNet na GPU PC) z obecnością domowników (Wi-Fi routera, GPS z telefonu, kalendarz). Odliczanie (weryfikacja 30 s + ostrzeżenie 10 s), alarm na wszystkich ekranach i powiadomienia push.
+- **Agent domowy (Hermes)** — asynchroniczny czat z agentem przez `HERMES_URL` + MCP (`POST /internal/agent/mcp`), który odpowiada przez `answer()`, zarządza kalendarzem, zapowiedziami gości i odpowiada na pytania z domofonu.
+- **Kalendarz i obecność** — wspólny kalendarz domu, import iCal (`.ics` / URL), eksport własnego feedu `cal/<token>.ics` oraz tygodniowe sloty obecności (`fixed_schedules`).
 
-## Strażnik
+## Architektura
 
-Strażnik pilnuje domu bez kamer. Serwer symuluje czujnik drzwi i domowe Wi-Fi. Każde konto ma jeden zaufany telefon, a domownicy mogą dopisać urządzenia gości.
+```text
+  [Panel Gościa /#domofon-gosc] ──WS/REST──┐
+  [Web React (osadzony w Go)]   ──REST/WS──┼──▶ [Backend Go: cmd/domownik] ──▶ [SQLite]
+  [Mobile Expo (Bearer + Push)] ──REST/WS──┘       │          │          │
+                                                   │          │          └──▶ [Expo Push / Web Push]
+                                      LLM / Live ──┘          ├──▶ [Hermes Gateway] ◀──MCP──┐
+                                      (127.0.0.1:8484)        │    (/internal/agent/mcp)    │
+                                                              └──▶ [PC Wave (MoViNet GPU)] ─┘
+                                                                   (WAVE_URL, np. :18767)
+```
 
-- Drzwi otwierają się, a w Wi-Fi nie ma żadnego telefonu domownika: rusza odliczanie (10–60 s).
-- Zaufany telefon łączy się z Wi-Fi: wszystko w porządku, odliczanie znika.
-- Łączy się urządzenie gościa: wszyscy dostają powiadomienie „Gość w domu”, bez alarmu.
-- Nikt się nie łączy: alarm na każdej zakładce i powiadomienie u wszystkich domowników, aż ktoś go wyłączy.
+## Struktura repozytorium
 
-Telefon w Wi-Fi Strażnika liczy się też jako obecność w zakładce Dom, chyba że ktoś ustawił swój status ręcznie. Rozłączony telefon niczego nie zmienia: wtedy obowiązuje kalendarz. Szczegóły API są w [API.md](API.md).
-
-### Pokaz dla jury (1 minuta)
-
-1. W profilu wybierz „Wczytaj dane przykładowe”. Na zakładce Dom widać domowników, a przy każdym ikonę Wi-Fi jego telefonu.
-2. Otwórz Strażnika, w „Tryb prezentacji” wybierz „Pokaż”, zostaw „Skrócony czas” (odliczanie 10 s).
-3. „Domownik wraca”: drzwi się otwierają, rusza odliczanie, Twój telefon łączy się z Wi-Fi i odliczanie znika. W zakładce Dom jesteś teraz „w domu · telefon w Wi-Fi”.
-4. „Wybierz inny scenariusz”, potem „Gość wchodzi”: łączy się urządzenie gościa, w dzwonku pojawia się „Gość w domu”, alarmu nie ma.
-5. „Włamanie”: nikt nie łączy się z Wi-Fi. Po 10 s na każdej zakładce wyskakuje ALARM. Pokaż go na innej zakładce, potem kliknij „Pokaż Strażnika” i „Wyłącz alarm”.
-6. Po pokazie czas odliczania wraca do poprzedniej wartości. „Reset” rozłącza wszystkie urządzenia i czyści dziennik.
+- `cmd/domownik/` — punkt wejścia serwera (`main.go`), osadzający zbudowany frontend z `web/embed.go`.
+- `cmd/llm-public/` — publiczne proxy LLM (`llm-public.service`; obecnie nieużywane przez aktywne funkcje aplikacji).
+- `internal/app/` — logika backendu (API HTTP/WS, baza SQLite, Domofon AI, Strażnik, agent Hermes/MCP, kalendarz, powiadomienia).
+- `web/` — aplikacja webowa React + Vite (wariant `v02`).
+- `mobile/` — aplikacja mobilna Expo (React Native).
 
 ## Uruchomienie lokalne
 
-Potrzebujesz Go 1.26 lub nowszego, Node.js co najmniej 22.12 z linii 22 lub nowszej wspieranej przez Vite oraz npm. Serwer Go osadza pliki statyczne w binarce, więc po sklonowaniu najpierw zbuduj frontend.
+Wymagania: Go 1.26+, Node.js 22.12+ (npm), opcjonalnie `ffmpeg` (klipy kamery Strażnika) oraz lokalna bramka LLM na `127.0.0.1:8484`.
+
+### 1. Frontend i backend Go
+
+Serwer Go osadza `web/dist` w binarce, więc przed kompilacją Go zbuduj frontend:
 
 ```sh
 cd web && npm ci && npm run build
 cd ..
-go build -o domownik .
+go build -o domownik ./cmd/domownik
 INSECURE=1 COOKIE_PATH=/ ./domownik
 ```
 
-Otwórz [http://127.0.0.1:8797/](http://127.0.0.1:8797/). Przy pierwszym uruchomieniu aplikacja tworzy bazę SQLite. Kod zaproszenia do pierwszego konta odczytasz lokalnie poleceniem `sqlite3 domownik.db "SELECT value FROM settings WHERE key='invite'"` po uruchomieniu serwera.
-
-Domyślnie funkcje AI korzystają z publicznego proxy pod adresem `https://dashboard.zxcvbnms.dev/llm/v1`. Limit 100 żądań na dobę według strefy Europe/Warsaw jest wspólny dla wszystkich użytkowników publicznego tokena. Proxy ma też limit 30 żądań na godzinę z jednego adresu IP. Aby użyć własnej bramki zgodnej z API OpenAI, ustaw `LLM_URL` i w razie potrzeby `LLM_KEY`.
+Aplikacja startuje pod `http://127.0.0.1:8797/` (panel gościa pod `/#domofon-gosc`). Kod zaproszenia do pierwszego konta odczytasz z bazy:
 
 ```sh
-INSECURE=1 COOKIE_PATH=/ LLM_URL=http://127.0.0.1:8484/v1 ./domownik
+sqlite3 domownik.db "SELECT value FROM settings WHERE key='invite'"
 ```
 
-## Zmienne środowiskowe aplikacji
+### 2. Aplikacja mobilna (Expo)
 
-| Zmienna | Znaczenie |
-| --- | --- |
-| `ADDR` | Adres HTTP serwera. Domyślnie `127.0.0.1:8797`. |
-| `DB` | Ścieżka do bazy SQLite. Domyślnie `domownik.db`. |
-| `INSECURE` | Ustaw `1` przy lokalnym HTTP. Wdrożenie przez HTTPS może zostawić tę zmienną pustą. |
-| `COOKIE_PATH` | Ścieżka ciasteczka sesji. Ustaw `/` przy serwowaniu aplikacji z głównej ścieżki hosta. |
-| `LLM_URL` | Bazowy URL własnego API, zwykle z końcówką `/v1`. |
-| `LLM_KEY` | Opcjonalny token Bearer własnego API, używany po ustawieniu `LLM_URL`. |
+```sh
+cd mobile
+npm ci
+EXPO_PUBLIC_USE_MOCK=0 EXPO_PUBLIC_API_URL=http://127.0.0.1:8797 npm start
+```
 
-Kod publicznego proxy znajduje się w katalogu `proxy/`. Testy proxy uruchomisz przez `go test ./proxy`, a testy całej aplikacji przez `go test ./...`.
+Na fizycznym telefonie podaj adres IP serwera osiągalny w sieci lokalnej lub przez Tailscale zamiast `127.0.0.1`.
+
+### 3. Agent domowy (Hermes)
+
+Uruchom Hermes Gateway w osobnym `HERMES_HOME` na loopbacku z tymi samymi sekretami co backend (`HERMES_API_KEY` = `API_SERVER_KEY`, `HOUSE_MCP_TOKEN` w nagłówku MCP):
+
+```sh
+API_SERVER_HOST=127.0.0.1 API_SERVER_PORT=18642 API_SERVER_KEY=<klucz> \
+  hermes gateway run --no-supervise
+```
+
+W `config.yaml` Hermesa skonfiguruj `mcp_servers.domownik.url` na `http://127.0.0.1:8797/internal/agent/mcp` z nagłówkiem `Authorization: Bearer <HOUSE_MCP_TOKEN>`. Przy braku `HERMES_URL` czat może działać w trybie awaryjnym `CHAT_AGENT=legacy-llm`.
+
+### 4. Usługa machania na PC (MoViNet GPU)
+
+Detekcja gestu wyciszenia alarmu działa na PC z GPU i jest wystawiona lokalnie pod tunelem `WAVE_URL` (domyślnie `http://127.0.0.1:18767`, jednostka `domownik-wave-tunnel.service`). Gdy PC jest niedostępny, Strażnik zapisuje klip lokalnie i przechodzi w ostrzeżenie z informacją o braku weryfikacji.
+
+## Zmienne środowiskowe
+
+| Zmienna | Domyślnie | Opis |
+| --- | --- | --- |
+| `ADDR` | `127.0.0.1:8797` | Adres nasłuchu HTTP/WS serwera. |
+| `DB` | `domownik.db` | Ścieżka do pliku SQLite. |
+| `INSECURE` | `""` | Ustaw `1` dla lokalnego HTTP bez TLS. |
+| `COOKIE_PATH` | `""` | Ustaw `/` przy serwowaniu z głównego katalogu hosta. |
+| `LLM_URL` | `http://127.0.0.1:8484/v1` | Bazowy URL bramki OpenAI-compatible dla Domofonu/czatu. |
+| `LLM_KEY` | `""` | Opcjonalny klucz Bearer dla `LLM_URL`. |
+| `LLM_MODEL` | `opencode/deepseek-v4.1-flash-1017` | Model tekstowy (Domofon tekstowy / czat fallback). |
+| `LIVE_URL` | `ws://127.0.0.1:8484/v1/realtime` | Endpoint WebSocket dla Gemini Live. |
+| `LIVE_MODEL` | `gemini-free/gemini-3.8-live` | Model głosowy Gemini Live. |
+| `HERMES_URL` | `""` | Adres API Hermes Gateway (np. `http://127.0.0.1:18642`). |
+| `HERMES_API_KEY` | `""` | Token Bearer dla `HERMES_URL`. |
+| `HOUSE_MCP_TOKEN` | `""` | Token Bearer wymagany na `POST /internal/agent/mcp`. |
+| `CHAT_AGENT` | `""` | Ustaw `legacy-llm`, aby wymusić awaryjny tryb czatu bez Hermesa. |
+| `WAVE_URL` | `http://127.0.0.1:18767` | Adres usługi detekcji gestu (tunel do PC GPU). |
+| `GUARD_DEMO` | `""` | Ustaw `1`, aby włączyć tryb demo Strażnika (symulowane Wi-Fi/gest). |
+| `GUARD_ROUTER_TOKEN` | `""` | Token Bearer dla `POST /internal/guard/presence`. |
+| `DEMO_LOGINS` | `""` | Ustaw `1`, aby włączyć kafelki szybkiego logowania demo. |
+| `DEMO_LOGIN_MEMBER_IDS` | `""` | Lista ID kont dopuszczonych do logowania kafelkiem. |
+| `EXPO_ACCESS_TOKEN` | `""` | Opcjonalny token dla Expo Push API. |
+
+## Demo (Tailscale, kafelki, nagrania)
+
+- Środowisko demo uruchamia `~/sandbox/domownik-spikes/demo/start.py` (lokalnie) lub jednostka `domofon-demo.service` (Tailscale: web `http://100.124.70.68:18830/`, panel gościa `/#domofon-gosc`, Expo web `http://100.124.70.68:18832/`).
+- Na ekranie logowania przy `DEMO_LOGINS=1` dostępne są kafelki domowników (np. Marta, Tomek).
+- W zakładce **Strażnik** w trybie pliku wideo/obrazu użyj nagrań z `~/sandbox/domownik-spikes/demo/`:
+  - `alarm.mp4` — przejście od detekcji ruchu przez ostrzeżenie do alarmu.
+  - `gest.mp4` — wyciszenie alarmu gestem machania.
+
+## Testy
+
+```sh
+go vet ./...
+go test ./...
+cd web && npm run build
+cd ../mobile && npx tsc --noEmit
+```
+
+Kontrakt API znajduje się w [API.md](API.md).
+
+## Deploy
+
+Skrypt `./deploy.sh` buduje frontend (`web`), kompiluje statyczną binarkę Go (`./cmd/domownik`), wysyła ją na `srv@srv`, restartuje `domownik.service` i weryfikuje odpowiedź `https://dashboard.zxcvbnms.dev/`.

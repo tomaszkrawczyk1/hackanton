@@ -1,87 +1,85 @@
 # Domownik: kontrakt API
 
-Jeden dom na instancję. Backend w Go (katalog główny), frontend w `web/`. Aplikacja działa na
-`https://dashboard.zxcvbnms.dev/`, ale może też stać pod podścieżką. Frontend używa więc **wyłącznie ścieżek względnych** (`api/state`, nie `/api/state`).
+Jeden dom na instancję. Backend w Go (`cmd/domownik/`, `internal/app/`), frontend w `web/`, aplikacja mobilna w `mobile/`. Frontend webowy używa wyłącznie ścieżek względnych (`api/state`, nie `/api/state`); aplikacja mobilna używa bazowego URL z wiodącym `/` i nagłówka `Authorization: Bearer <token>`.
 
-Sesja to ciasteczko HttpOnly. Żądania z danymi mają `Content-Type: application/json` (wyjątki opisane niżej).
-Błąd: status 4xx/5xx i `{"error":"tekst po polsku do pokazania"}`. 401 = pokaż logowanie.
-Kwoty w bazie i w `state` są w **groszach** (int). Daty: `RRRR-MM-DD`. Czas zdarzeń w `state`: sekundy unix. Strefa: Europe/Warsaw.
-Wartości logiczne w `state` to 0/1. Każda zmiana zwraca `{"ok":true}`, chyba że napisano inaczej. Po zmianie frontend odświeża `api/state`.
+Sesja web to ciasteczko HttpOnly (`401` = pokaż logowanie). Żądania z danymi mają `Content-Type: application/json`, chyba że zaznaczono inaczej. Błąd: status 4xx/5xx i `{"error":"tekst po polsku"}`. Czas w odpowiedziach to sekundy Unix; w formularzach lokalne `YYYY-MM-DDTHH:MM` (`Europe/Warsaw`). Wartości logiczne w `state`: `0`/`1`.
 
-## Konto
-- `POST api/join` `{name,password,code}`: nowe konto, `code` = kod domu, hasło min. 8 znaków
-  Link z zaproszeniem to adres aplikacji z `#code=<kod domu>`: otwiera formularz dołączania z wpisanym kodem.
-- `POST api/login` `{name,password}`
-- `POST api/logout`
-- `PATCH api/me` dowolne z: `{diet:string, allergens:string[], ics_url:string, presence:""|"home"|"away"}` (`""` = według kalendarza)
-- `POST api/me/ics` surowa treść pliku .ics (`text/calendar`): import planu lekcji
+## Konto i logowanie
+
+- `POST api/join` `{name,password,code}` — nowe konto (hasło min. 8 znaków, `#code=<kod>` w URL wpisuje kod automatycznie).
+- `POST api/login` `{name,password}` — logowanie web (ciasteczko).
+- `POST api/logout` — wylogowanie web.
+- `GET api/demo/accounts` / `POST api/demo/login` `{id}` — lista i logowanie kafelkiem demo (aktywne tylko przy `DEMO_LOGINS=1`).
+- `POST /api/mobile/login` `{name,password}` → `{token,expires}` — sesja mobilna (Bearer).
+- `POST /api/mobile/push` `{token:"ExponentPushToken[...]"}` — rejestracja Expo Push.
+- `POST /api/mobile/logout` — unieważnienie sesji mobilnej i tokenu push.
+- `PATCH api/me` `{ics_url?:string, presence?:""|"home"|"away"}` (`""` = według kalendarza).
+- `POST api/me/ics` surowy plik `.ics` (`text/calendar`) — import planu lekcji/pracy.
 
 ## GET api/state
+
+```json
+{
+  "me": { "id": 1, "name": "...", "color": "...", "ics_url": "", "ics_error": "", "ics_at": 0, "feed": "cal/<token>.ics" },
+  "invite": "kod domu",
+  "vapid": "klucz publiczny Web Push",
+  "today": "RRRR-MM-DD",
+  "users": [{ "id": 1, "name": "...", "color": "...", "demo": 0, "status": "home|away", "until": 0, "manual": false, "wifi": false }],
+  "events": [{ "id": 1, "user_id": 1, "title": "...", "start": 0, "end": 0, "source": "manual|chat|ics", "status": "home|away" }],
+  "notifs": [{ "id": 1, "title": "...", "body": "...", "created": 0, "read": 0 }],
+  "guard": {
+    "status": "idle|counting|alarm",
+    "deadline": 0,
+    "delay": 60,
+    "devices": [{ "id": 1, "name": "Telefon: ...", "trusted": 1, "connected": 0, "user_id": 1 }],
+    "log": [{ "id": 1, "kind": "door|countdown|wifi|ok|guest|alarm|dismiss|device|reset", "text": "...", "created": 0, "device_id": null, "user_id": null }]
+  }
+}
 ```
-{ me: {id,name,color,diet,allergens:string[],ics_url,ics_error,ics_at,feed:"cal/<token>.ics"},
-  invite: "kod domu", vapid: "klucz publiczny Web Push", today: "RRRR-MM-DD",
-  users: [{id,name,color,diet,allergens:string[],demo, status:"home"|"away", until:unix|0, manual:bool, wifi:bool}],
-  products: [{id,name,qty,category,price,receipt_id|null,expiry,estimated,opened,left_pct,owner_id|null,locked,
-              effective:"data, która obowiązuje (uwzględnia otwarcie) albo ''"}],
-  events: [{id,user_id,title,start,end,source:"manual"|"chat"|"ics"}],   // cudze z ics mają title "Zajęte"
-  meals: [{id,title,created,by_id}], shopping: [{id,name,price,reason,done}],
-  notifs: [{id,title,body,created,read}],
-  equipment: string[], budget: int, spent: int, spent_by_category: {kategoria:int},
-  wasted: int,   // jedzenie wyrzucone w tym miesiącu: suma cena * left_pct / 100, bez chemii
-  guard: {status:"idle"|"counting"|"alarm", deadline:unix|0, delay:int(s),
-          devices: [{id,name,trusted,connected,user_id|null}],   // telefony kont (trusted=1) i urządzenia gości
-          log: [{id,kind,text,created,device_id|null,user_id|null}] } }   // najnowsze 30
-```
-Obecność (`status`): ręczny wybór z dzisiaj (`manual`) wygrywa do północy. Bez niego zaufany telefon w Wi-Fi Strażnika (`wifi`) oznacza „w domu”,
-a dopiero potem liczy się kalendarz. Rozłączony telefon niczego nie zmienia.
-Kategorie: `nabial uht sery jajka mieso ryby wedliny warzywa owoce pieczywo mrozonki suche napoje sosy slodycze gotowe chemia inne`.
-Alergeny: `gluten, mleko, jaja, orzechy, orzeszki ziemne, soja, ryby, skorupiaki, seler, gorczyca, sezam`.
 
-## Paragon i produkty
-- `POST api/receipt/scan` surowe bajty obrazka (`image/jpeg`, max 6 MB; przed wysłaniem zmniejsz do 1800 px). Trwa 5–60 s.
-  Zwraca `{store,date,total,match:bool,items:[{name,qty,price,category,skip,expiry}]}`. Tu `price` i `total` są w **złotych** (float).
-  `match:false` = suma pozycji nie zgadza się z paragonem, pokaż ostrzeżenie. `expiry` to przewidywanie.
-- `POST api/receipt` `{store,date,items:[{name,qty,price(zł),category,expiry,estimated:bool,owner_id|null,locked:bool}]}`: bez pozycji odznaczonych przez użytkownika. `estimated:false`, gdy użytkownik sam ustawił datę.
-- `POST api/products` `{name,qty,category?,expiry?,owner_id?,locked?}`: pusta kategoria/data = serwer przewidzi
-- `PATCH api/products/{id}` dowolne z `{name,expiry,left_pct,opened:bool,owner_id,locked,status:"used"|"trashed"}`. 403, gdy produkt jest cudzy i zablokowany.
-- `DELETE api/products/{id}`: pomyłka, znika też z budżetu
+Obecność (`status`): ręczny wybór z dzisiaj (`manual`) wygrywa do północy; bez niego zaufany telefon w Wi-Fi (`wifi`) lub kalendarz/sloty tygodniowe (`fixed_schedules`). Cudze wpisy `ics` mają tytuł `"Zajęte"`.
 
-## Kucharz
-- `POST api/recipes` `{eaters:int[], wish:string, at?:unix}` (`at` = pora planowanego posiłku) → `{recipes:[{title,minutes,portions,uses:[{id,name}],missing:string[],steps:string[],note}], rejected:int}`.
-  `rejected` = ile przepisów odrzuciła kontrola alergenów. `note` to ostrzeżenie o składzie albo "". Trwa do 60 s.
-- `POST api/dinner` `{eaters:int[]}` → `{start:unix|0}`: najbliższa pora wspólnej kolacji w ciągu 7 dni (16:00–21:00, wszyscy w domu przez co najmniej godzinę); 0 = brak. Liczone bez AI, nic nie zapisuje w kalendarzu.
-- `POST api/meals` `{title, uses:[{id,left_pct}]}`: „ugotowane”; kto wraca później, dostanie powiadomienie o podgrzaniu
-- `DELETE api/meals/{id}`: zjedzone
-- `PATCH api/settings` dowolne z `{equipment:string[], budget:int(grosze)}`
+## Kalendarz, czat i agent domowy
 
-## Kalendarz i czat
-- `GET api/events?from=unix&to=unix` → `{events}`: wpisy nachodzące na zakres (najwyżej 62 dni), w tym samym kształcie co w `state`
-- `POST api/events` `{title,start:"RRRR-MM-DDTHH:MM",end:"RRRR-MM-DDTHH:MM",source?:"manual"|"chat"}`
-- `DELETE api/events/{id}`: tylko własne
-- `POST api/chat` `{messages:[{role:"user"|"assistant",content}]}` (ostatnie 10) →
-  `{reply, actions:[{type:"event",title,start,end} | {type:"cancel",id,title} | {type:"shopping",name}]}`.
-  Akcje są **propozycjami**: frontend pokazuje je z przyciskiem potwierdzenia i dopiero wtedy woła `events` / `DELETE events` / `shopping`.
+- `GET api/events?from=unix&to=unix` → `{events}` (zakres maks. 62 dni).
+- `POST api/events` `{title,start:"RRRR-MM-DDTHH:MM",end:"RRRR-MM-DDTHH:MM",source?:"manual"|"chat",status?:"home"|"away"}`.
+- `DELETE api/events/{id}` — tylko własne wpisy.
+- `POST api/chat` `{messages:[{role:"user"|"assistant",content}], session_id?, delivery?:"async"}` — wysyła wiadomość do agenta Hermes (`{event_id,status:"queued"}`) lub w trybie `CHAT_AGENT=legacy-llm` zwraca propozycje `{reply,actions}`.
+- `GET api/chat/history?session_id=X&after=0` → `{messages,status}`.
+- `POST /internal/agent/mcp` (Bearer `HOUSE_MCP_TOKEN`) — serwer MCP dla Hermesa (`answer(event_id,text)` i narzędzia kalendarza/domofonu).
 
-## Zakupy
-- `POST api/shopping/suggest` → `{items:[{name,price(grosze),reason}], left:int}`: mieści się w pozostałym budżecie, jeszcze nie zapisane
-- `POST api/shopping` `{items:[{name,price,reason}]}`, `PATCH api/shopping/{id}` `{done:bool}`, `DELETE api/shopping/{id}`
-- `POST api/shopping/{id}/fridge`: przenosi odhaczoną pozycję do produktów (serwer przewidzi kategorię i datę). 404, gdy już jej nie ma albo nie jest odhaczona. Nie wlicza się do `spent`.
+## Strażnik
 
-## Strażnik (symulacja)
-Czujnik drzwi i domowe Wi-Fi są symulowane na serwerze. Każde konto ma jeden telefon (zaufany, nazwa `Telefon: <imię>`), urządzenia gości dodają domownicy.
-Wejście, gdy żaden zaufany telefon nie jest połączony, zaczyna odliczanie (`delay` s, domyślnie 60). Do `deadline`:
-zaufany telefon łączy się z Wi-Fi = w porządku; urządzenie gościa = powiadomienie „Gość w domu”, bez alarmu; nic = alarm.
-Alarm włącza serwer sam (także bez otwartej aplikacji) i wysyła powiadomienie do wszystkich kont. Trwa do `dismiss`.
-`kind` w `log`: `door countdown wifi ok guest alarm dismiss device reset`.
-- `POST api/guard/door`: drzwi otwarte
-- `POST api/guard/wifi` `{id, connected:bool}`: urządzenie łączy się z Wi-Fi albo rozłącza
-- `POST api/guard/devices` `{name}`: nowe urządzenie gościa (2–40 znaków)
-- `DELETE api/guard/devices/{id}`: usuń urządzenie gościa (telefonu konta nie da się usunąć: 404)
-- `POST api/guard/dismiss`: wyłącz alarm (409, gdy nie trwa)
-- `PATCH api/guard` `{delay:int}`: długość odliczania, 10–60 s, dotyczy następnego wejścia
-- `POST api/guard/reset`: wszystko rozłączone, stan `idle`, dziennik wyczyszczony
+- `POST api/guard/door` — otwarcie drzwi (startuje odliczanie, gdy brak zaufanych telefonów w Wi-Fi).
+- `POST api/guard/wifi` `{id, connected:bool}` — zmiana połączenia urządzenia z Wi-Fi.
+- `POST api/guard/devices` `{name}` / `DELETE api/guard/devices/{id}` — zarządzanie urządzeniami gości.
+- `POST api/guard/dismiss` — wyłączenie alarmu (`409`, gdy nie trwa).
+- `PATCH api/guard` `{delay:int}` — czas odliczania (10–60 s).
+- `POST api/guard/reset` — rozłączenie urządzeń i wyczyszczenie dziennika.
+- `GET/PUT api/guard/camera` `{roi:{x,y,width,height}, enabled:bool}` — konfiguracja ROI kamery (0..1).
+- `POST api/guard/camera/frame` — wysłanie klatki JPEG do analizy (weryfikacja 30 s + ostrzeżenie 10 s + detekcja gestu przez `WAVE_URL`).
+- `GET api/guard/incidents`, `POST api/guard/incidents/{id}/confirm`, `GET api/guard/incidents/{id}/clip` — incydenty kamery i klipy MP4.
+- `POST api/guard/presence` `{source:"gps",inside,observed_at,accuracy}` — obecność GPS z telefonu.
+- `POST /internal/guard/presence` (Bearer `GUARD_ROUTER_TOKEN`) — obecność z routera Wi-Fi (`source:"wifi"`, `user_id`).
+
+## Domofon AI
+
+- `GET api/domofon` → `{visits, requests, expected_visitors, fixed_schedules}`.
+- `GET api/domofon/events` (WebSocket z sesją web lub Bearer) — zdarzenia na żywo: `domofon.ready`, `domofon.request`, `domofon.visit`, `domofon.door_opened`, `agent.answer`, `guard.verify`, `guard.warning`, `guard.alarm`, `guard.cleared`.
+- `POST api/domofon/visits` `{mode:"text"|"live"}` → `{id,token}` (token gościa ważny 10 min).
+- `GET api/domofon/visits/{id}/text` (Bearer token gościa) / `POST api/domofon/visits/{id}/text` `{token,text}` → `{reply,visit}`.
+- `GET api/domofon/visits/{id}/live?token=...` (WebSocket) — sesja audio Gemini Live (PCM16 LE mono 16 kHz wejście, 24 kHz wyjście; fallback na tekst przez `domofon.fallback`).
+- `POST api/domofon/visits/{id}/open` — zdalne otwarcie drzwi przez domownika.
+- `POST api/domofon/visits/{id}/end` `{token}` — zakończenie wizyty.
+- `POST api/domofon/requests/{id}` `{decision:"reply"|"accept"|"reject"|"open", text?:string}`.
+- `POST api/domofon/expected` `{name,purpose,start,end,action:"open"|"leave_package"|"message",instructions}` → `{id}`.
+- `DELETE api/domofon/expected/{id}`.
+- `POST api/domofon/schedules` `{weekday:1..7,start:"HH:MM",end:"HH:MM",title,status:"home"|"away"}` → `{id}`.
+- `DELETE api/domofon/schedules/{id}`.
 
 ## Inne
-- `POST api/push` subskrypcja z `PushSubscription.toJSON()`; payload powiadomienia: `{"title","body"}`
-- `POST api/notifs/read`
-- `POST api/demo` / `DELETE api/demo`: wczytaj / usuń dane przykładowe
+
+- `POST api/push` — zapis subskrypcji Web Push (`PushSubscription.toJSON()`).
+- `POST api/notifs/read` — oznaczenie powiadomień jako przeczytane.
+- `POST api/demo` / `DELETE api/demo` — wczytanie / usunięcie danych przykładowych (`demo=1`).
+- `GET health` — status bazy SQLite.
