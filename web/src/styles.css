@@ -2639,6 +2639,191 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
+/* Guard presentation mode */
+
+.demo-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.demo-head {
+  margin-bottom: 0;
+}
+
+.demo-head .section-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent-strong);
+}
+
+.demo-scenarios {
+  display: grid;
+  gap: 8px;
+}
+
+@media (min-width: 700px) {
+  .demo-scenarios {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.demo-card {
+  --d-main: var(--fresh);
+  --d-soft: var(--fresh-soft);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 110ms, transform 100ms;
+}
+
+.demo-card:active {
+  transform: scale(0.98);
+}
+
+.demo-card:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.demo-card--guest {
+  --d-main: var(--soon);
+  --d-soft: var(--soon-soft);
+}
+
+.demo-card--burglary {
+  --d-main: var(--urgent);
+  --d-soft: var(--urgent-soft);
+}
+
+.demo-card-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--d-soft);
+  color: var(--d-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.demo-card-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.demo-card-title {
+  font-weight: 700;
+}
+
+.demo-card-text {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.demo-short {
+  font-size: 0.88rem;
+}
+
+.demo-run {
+  --d-main: var(--accent);
+  --d-soft: var(--accent-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--d-soft);
+  border-left: 4px solid var(--d-main);
+}
+
+.demo-run--warn {
+  --d-main: var(--soon);
+  --d-soft: var(--soon-soft);
+}
+
+.demo-run--ok {
+  --d-main: var(--fresh);
+  --d-soft: var(--fresh-soft);
+}
+
+.demo-run--alarm,
+.demo-run--error {
+  --d-main: var(--urgent);
+  --d-soft: var(--urgent-soft);
+}
+
+.demo-run-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.demo-run-step {
+  font-family: var(--font-cond);
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+.demo-steps {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.demo-step {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.demo-step--done {
+  background: var(--d-main);
+}
+
+.demo-step--now {
+  background: var(--d-main);
+  animation: demo-blink 1.2s ease-in-out infinite;
+}
+
+@keyframes demo-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.demo-run-text {
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.demo-restore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
 /* Alarm overlay, visible on every tab */
 
 .alarm-overlay {

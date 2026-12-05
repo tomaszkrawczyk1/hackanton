@@ -3,6 +3,8 @@ import { api, ApiError, serverNow } from '../api';
 import { formatDateTimeShort, toLocalDateString, userInitial } from '../format';
 import type { AppState, GuardLogKind } from '../types';
 import { formatCountdown, GuardHouse } from '../components/GuardHouse';
+import { GuardDemoPanel } from '../components/GuardDemoPanel';
+import type { GuardDemo } from '../guardDemo';
 import {
   AlertIcon,
   CheckIcon,
@@ -19,6 +21,7 @@ import {
 
 interface GuardViewProps {
   state: AppState;
+  demo: GuardDemo;
   onRefresh: () => Promise<void>;
   onToast: (msg: string, tone?: 'info' | 'error') => void;
   onDismiss: () => Promise<void>;
@@ -60,7 +63,7 @@ function formatLogTime(unixSec: number, today: string): string {
   });
 }
 
-export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast, onDismiss }) => {
+export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, onToast, onDismiss }) => {
   const { guard } = state;
   const nowSec = useServerSeconds();
   const [busy, setBusy] = useState('');
@@ -77,6 +80,8 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast,
   const lastDoor = guard.log.find((e) => e.kind === 'door' || e.kind === 'countdown');
   const doorOpen = !!lastDoor && nowSec - lastDoor.created < DOOR_OPEN_SEC;
   const connectedCount = guard.devices.filter((d) => d.connected).length;
+  // Manual controls wait while a presentation scenario drives the guard.
+  const locked = busy !== '' || demo.active;
 
   async function run(key: string, action: () => Promise<unknown>, done?: string, fallback = 'Nie udało się.') {
     setBusy(key);
@@ -134,6 +139,8 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast,
         <p className="page-sub">Czujnik drzwi i domowe Wi-Fi (symulacja)</p>
       </div>
 
+      <GuardDemoPanel demo={demo} delay={guard.delay} />
+
       <div className="guard-layout">
         <section className={`section-block guard-status guard-status--${guard.status}`} aria-live="polite">
           <div className="guard-status-head">
@@ -162,7 +169,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast,
 
           <div className="guard-controls">
             {guard.status === 'alarm' && (
-              <button type="button" className="btn btn--danger" disabled={busy !== ''} onClick={handleDismiss}>
+              <button type="button" className="btn btn--danger" disabled={locked} onClick={handleDismiss}>
                 <ShieldIcon size={18} />
                 <span>Wyłącz alarm</span>
               </button>
@@ -170,7 +177,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast,
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={busy !== ''}
+              disabled={locked}
               onClick={() => run('door', () => api.guardDoor(), undefined, 'Nie udało się otworzyć drzwi.')}
             >
               <DoorIcon size={18} />
@@ -179,7 +186,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast,
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={busy !== ''}
+              disabled={locked}
               onClick={() => run('reset', () => api.resetGuard(), 'Symulacja wyzerowana.')}
             >
               <ResetIcon size={18} />
@@ -224,7 +231,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast,
                         aria-checked={on}
                         aria-label={`Wi-Fi: ${title}`}
                         className={`wifi-switch${on ? ' wifi-switch--on' : ''}`}
-                        disabled={busy !== ''}
+                        disabled={locked}
                         onClick={() => run(`wifi${d.id}`, () => api.guardWifi(d.id, !on))}
                       >
                         <WifiIcon size={15} />
@@ -237,7 +244,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast,
                           type="button"
                           className="icon-btn icon-btn--muted"
                           aria-label={`Usuń ${d.name}`}
-                          disabled={busy !== ''}
+                          disabled={locked}
                           onClick={() => run(`del${d.id}`, () => api.deleteGuardDevice(d.id), 'Usunięto urządzenie gościa.')}
                         >
                           <TrashIcon size={17} />
@@ -258,7 +265,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast,
                 aria-label="Nazwa urządzenia gościa"
                 onChange={(e) => setGuestName(e.target.value)}
               />
-              <button type="submit" className="btn btn--secondary" disabled={busy !== '' || guestName.trim().length < 2}>
+              <button type="submit" className="btn btn--secondary" disabled={locked || guestName.trim().length < 2}>
                 <PlusIcon size={16} />
                 <span>Dodaj</span>
               </button>
@@ -284,7 +291,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, onRefresh, onToast,
                 <button
                   type="button"
                   className="btn btn--primary btn--sm"
-                  disabled={busy !== '' || !delayDirty || delay === guard.delay}
+                  disabled={locked || !delayDirty || delay === guard.delay}
                   onClick={handleSaveDelay}
                 >
                   Zapisz

@@ -5,6 +5,7 @@ import { userInitial } from './format';
 import type { AppState, TabId } from './types';
 import { BellIcon, ChatIcon, ChefIcon, FridgeIcon, HomeIcon, ShieldIcon, ShoppingIcon } from './components/Icons';
 import { AlarmOverlay } from './components/AlarmOverlay';
+import { useGuardDemo } from './guardDemo';
 import { NotifsSheet } from './components/NotifsSheet';
 import { ProfileSheet } from './components/ProfileSheet';
 import { AuthView } from './views/AuthView';
@@ -78,6 +79,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     refreshState();
   }, [refreshState]);
+
+  const guardDemo = useGuardDemo(state, refreshState, showToast);
 
   // Show changes made by other people. Paused in the profile, where a refresh would reset the form.
   const live = state !== null && !profileOpen;
@@ -280,7 +283,7 @@ export const App: React.FC = () => {
             <HomeView state={state} onRefresh={refreshState} onToast={showToast} />
           )}
           {tab === 'guard' && (
-            <GuardView state={state} onRefresh={refreshState} onToast={showToast} onDismiss={dismissAlarm} />
+            <GuardView state={state} demo={guardDemo} onRefresh={refreshState} onToast={showToast} onDismiss={dismissAlarm} />
           )}
           {tab === 'shopping' && (
             <ShoppingView state={state} onRefresh={refreshState} onToast={showToast} />
