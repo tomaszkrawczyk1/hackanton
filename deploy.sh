@@ -24,7 +24,7 @@ on_host() {
 trap cleanup EXIT
 
 (cd web && npm run build)
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$build_dir/domownik" .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$build_dir/domownik" ./cmd/domownik
 
 upload=$(on_host bash -c 'mktemp "$HOME/domownik/.domownik.XXXXXXXX"')
 if [[ "${DEPLOY_LOCAL:-0}" == 1 ]]; then
