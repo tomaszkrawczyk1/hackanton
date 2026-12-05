@@ -14,7 +14,7 @@ export const GuardDemoPanel: React.FC<GuardDemoPanelProps> = ({ demo, delay }) =
   const { run, active } = demo;
   const shown = open || run !== null;
   const scenario = run ? DEMO_SCENARIOS.find((s) => s.id === run.scenario)! : null;
-  const restoreShown = !active && demo.restoreDelay !== null && delay === DEMO_DELAY;
+  const restoreShown = !active && !demo.interrupted && demo.restoreDelay !== null && delay === DEMO_DELAY;
 
   return (
     <section className="section-block demo-panel">
@@ -95,6 +95,15 @@ export const GuardDemoPanel: React.FC<GuardDemoPanelProps> = ({ demo, delay }) =
             </span>
           </label>
         </>
+      )}
+
+      {demo.interrupted && (
+        <p className="demo-restore">
+          <span>Trwa odliczanie z przerwanego scenariusza. Jeśli go nie zatrzymasz, skończy się alarmem u wszystkich.</span>
+          <button type="button" className="btn btn--ghost-danger btn--sm" onClick={demo.stop}>
+            Zatrzymaj i wyzeruj
+          </button>
+        </p>
       )}
 
       {restoreShown && (

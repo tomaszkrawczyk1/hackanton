@@ -32,6 +32,7 @@ export const DEMO_SCENARIOS: { id: DemoScenario; title: string; text: string; st
 export const DEMO_DELAY = 10;
 const GUEST_NAME = 'Telefon gościa';
 const RESTORE_KEY = 'guardDemoDelay';
+const RUN_KEY = 'guardDemoRun'; // deadline of the countdown a scenario started, so a reload can offer to stop it
 
 export interface DemoRun {
   scenario: DemoScenario;
@@ -47,8 +48,9 @@ export interface GuardDemo {
   shortTime: boolean;
   setShortTime: (on: boolean) => void;
   restoreDelay: number | null; // delay to bring back after a shortened presentation
+  interrupted: boolean; // a countdown from a scenario interrupted by a reload is still running
   start: (scenario: DemoScenario) => void;
-  stop: () => void;
+  stop: () => Promise<void>;
   restore: () => void;
   clear: () => void;
 }
@@ -61,6 +63,8 @@ function storedRestore(): number | null {
   const n = Number(storageGet(RESTORE_KEY));
   return n >= 10 && n <= 60 ? n : null;
 }
+
+const storedRun = () => Number(storageGet(RUN_KEY)) || 0;
 
 export function useGuardDemo(
   state: AppState | null,
@@ -76,11 +80,17 @@ export function useGuardDemo(
   const token = useRef<{ stopped: boolean } | null>(null);
   const pending = useRef<Promise<unknown> | null>(null);
   const restoreRef = useRef(restoreDelay);
+  const [runDeadline, setRunDeadline] = useState(storedRun);
 
   const rememberRestore = useCallback((delay: number | null) => {
     restoreRef.current = delay;
     setRestoreDelay(delay);
     storageSet(RESTORE_KEY, delay === null ? '' : String(delay));
+  }, []);
+
+  const markRun = useCallback((deadline: number) => {
+    setRunDeadline(deadline);
+    storageSet(RUN_KEY, deadline ? String(deadline) : '');
   }, []);
 
   // Brings back the delay from before the presentation, unless someone changed it meanwhile.
@@ -136,6 +146,7 @@ export function useGuardDemo(
         return stateRef.current;
       };
       const guard = () => stateRef.current!.guard;
+      let failed = false;
 
       (async () => {
         set(0, 'Przygotowuję scenę: wszyscy poza Wi-Fi, bez odliczania i alarmu.');
@@ -159,6 +170,7 @@ export function useGuardDemo(
         await pause(1800);
         await act(() => api.guardDoor());
         const { deadline } = (await waitFor((s) => s.guard.status === 'counting', 3000)).guard;
+        markRun(deadline);
         set(2, `Żadnego telefonu domownika nie ma w Wi-Fi, więc rusza odliczanie (${guard().delay} s).`, 'warn');
         await pause(3500);
 
@@ -182,29 +194,43 @@ export function useGuardDemo(
       })()
         .catch((err) => {
           if (err instanceof Aborted || tok.stopped) return;
+          failed = true;
           const text = err instanceof Error ? err.message : 'Scenariusz się nie udał.';
           setRun((r) => ({ scenario, step: r?.step ?? 0, text, tone: 'error', phase: 'failed' }));
         })
         .finally(async () => {
           if (tok.stopped) return;
           token.current = null;
+          // A failed scenario must not leave a countdown that turns into a real alarm.
+          try {
+            if (failed && (await api.getState()).guard.status === 'counting') await api.resetGuard();
+          } catch (err) {
+            onToast(err instanceof ApiError ? err.message : 'Nie udało się wyzerować symulacji.', 'error');
+          }
+          markRun(0);
           await restoreNow();
           await onRefresh();
           setActive(false);
         });
     },
-    [onRefresh, restoreNow, rememberRestore, shortTime]
+    [onRefresh, onToast, restoreNow, rememberRestore, markRun, shortTime]
   );
 
   // Stops the steps and leaves a clean simulation, so no countdown is left to turn into an alarm.
+  // Also stops the countdown of a scenario interrupted by a reload.
   const stop = useCallback(async () => {
     const tok = token.current;
-    if (!tok) return;
-    tok.stopped = true;
-    setRun((r) => r && { ...r, text: 'Zatrzymano. Zeruję symulację…', tone: 'info', phase: 'stopped' });
+    if (tok) {
+      tok.stopped = true;
+      setRun((r) => r && { ...r, text: 'Zatrzymano. Zeruję symulację…', tone: 'info', phase: 'stopped' });
+    } else if (!storedRun()) {
+      return;
+    }
+    setActive(true);
     try {
       await pending.current?.catch(() => undefined);
       await api.resetGuard();
+      markRun(0);
       await restoreNow();
       await onRefresh();
       setRun((r) => r && { ...r, text: 'Scenariusz zatrzymany, symulacja wyzerowana.' });
@@ -214,7 +240,7 @@ export function useGuardDemo(
       token.current = null;
       setActive(false);
     }
-  }, [onRefresh, onToast, restoreNow]);
+  }, [onRefresh, onToast, restoreNow, markRun]);
 
   const restore = useCallback(async () => {
     await restoreNow();
@@ -237,6 +263,7 @@ export function useGuardDemo(
     shortTime,
     setShortTime,
     restoreDelay,
+    interrupted: !active && runDeadline !== 0 && state?.guard.status === 'counting' && state.guard.deadline === runDeadline,
     start,
     stop,
     restore,

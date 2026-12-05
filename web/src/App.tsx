@@ -135,6 +135,8 @@ export const App: React.FC = () => {
   }, [refreshState, showToast]);
 
   async function handleLogout() {
+    // A countdown left by the scenario would end in an alarm for everybody.
+    if (guardDemo.active) await guardDemo.stop();
     try {
       await api.logout();
     } catch {
