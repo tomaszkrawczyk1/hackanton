@@ -3072,6 +3072,10 @@ p {
   .eater-pill:hover:not(.eater-pill--active) {
     border-color: var(--accent);
   }
+
+  .demo-card:hover:not(:disabled) {
+    border-color: var(--d-main);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
