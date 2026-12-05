@@ -176,16 +176,19 @@ export function useGuardDemo(
 
         if (scenario === 'burglary') {
           set(3, 'Nikt nie łączy się z Wi-Fi. Czekam, aż skończy się odliczanie…', 'warn');
-          await waitFor((s) => s.guard.status !== 'counting', Math.max(0, deadline * 1000 - serverNow()) + 15000);
-          if (guard().status !== 'alarm') fail();
+          const end = (await waitFor((s) => s.guard.status !== 'counting', Math.max(0, deadline * 1000 - serverNow()) + 15000)).guard;
+          if (end.status !== 'alarm' || end.log[0]?.kind !== 'alarm') fail();
           set(4, 'ALARM! Powiadomienie poszło na telefony wszystkich domowników.', 'alarm', 'done');
           return;
         }
         const device = (scenario === 'home' ? phone : guest) ?? fail();
         set(3, scenario === 'home' ? 'Wracasz do domu: Twój telefon łączy się z domowym Wi-Fi…' : `Wchodzi gość: ${device.name} łączy się z Wi-Fi…`);
         await pause(1500);
+        // After a Reset by someone else, connecting would only log a Wi-Fi connection.
+        if ((await api.getState()).guard.status !== 'counting') fail();
         await act(() => api.guardWifi(device.id, true));
-        await waitFor((s) => s.guard.status === 'idle', 3000);
+        const end = (await waitFor((s) => s.guard.status === 'idle', 3000)).guard;
+        if (end.log[0]?.kind !== (scenario === 'home' ? 'ok' : 'guest')) fail();
         if (scenario === 'home') {
           set(4, 'Strażnik rozpoznał domownika. Odliczanie przerwane, alarmu nie ma.', 'ok', 'done');
         } else {
