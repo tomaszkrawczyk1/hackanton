@@ -247,17 +247,10 @@ function ChatScreen() {
         btn: 'Dodaj wpis',
       };
     }
-    if (a.type === 'cancel') {
-      return {
-        title: `Odwołaj: ${a.title}`,
-        detail: 'Usunie wydarzenie z kalendarza',
-        btn: 'Potwierdź',
-      };
-    }
     return {
-      title: `Zakupy: ${a.name}`,
-      detail: 'Nowa pozycja',
-      btn: 'Dodaj',
+      title: `Odwołaj: ${a.title}`,
+      detail: 'Usunie wydarzenie z kalendarza',
+      btn: 'Potwierdź',
     };
   }
 

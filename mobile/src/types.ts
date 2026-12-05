@@ -2,8 +2,6 @@ export interface Me {
   id: number;
   name: string;
   color: string;
-  diet: string;
-  allergens: string[];
 }
 
 export interface HouseholdUser {
@@ -105,7 +103,6 @@ export interface DomofonState {
 export type ChatAction =
   | { type: 'event'; title: string; start: string; end: string; status?: 'home' | 'away' }
   | { type: 'cancel'; id: number; title: string }
-  | { type: 'shopping'; name: string }
   | {
       type: 'expected';
       name: string;

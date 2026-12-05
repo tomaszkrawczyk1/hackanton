@@ -59,8 +59,6 @@ const appState: AppState = {
     id: 1,
     name: 'Tomek',
     color: '#0E7490',
-    diet: '',
-    allergens: ['orzeszki ziemne'],
   },
   today,
   users: [
