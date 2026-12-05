@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -98,5 +99,18 @@ func TestGuardCameraPresenceClears(t *testing.T) {
 				t.Fatal(status, err)
 			}
 		})
+	}
+}
+
+func TestGuardDemoGPSRequiresDemoMode(t *testing.T) {
+	a := testAPIApp(t, "2026-03-26 12:00")
+	input := fmt.Sprintf(`{"inside":true,"source":"gps-demo","observed_at":%d,"accuracy":0}`, a.now().Unix())
+	t.Setenv("GUARD_DEMO", "")
+	if res := apiRequest(a, "POST", "/api/guard/presence", input, 1); res.Code != 400 {
+		t.Fatal(res.Code, res.Body)
+	}
+	t.Setenv("GUARD_DEMO", "1")
+	if res := apiRequest(a, "POST", "/api/guard/presence", input, 1); res.Code != 200 {
+		t.Fatal(res.Code, res.Body)
 	}
 }

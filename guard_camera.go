@@ -289,7 +289,10 @@ func (a *app) guardGPS(_ http.ResponseWriter, r *http.Request, u *user) (any, er
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	if in.Source != "gps" || in.Accuracy < 0 || in.Accuracy > 100 || in.Accuracy == 0 && env("GUARD_DEMO", "") != "1" {
+	if in.Source == "gps-demo" && env("GUARD_DEMO", "") == "1" {
+		return a.saveGuardPresence(u.ID, in)
+	}
+	if in.Source != "gps" || in.Accuracy <= 0 || in.Accuracy > 100 {
 		return nil, bad("Brak aktualnego potwierdzenia GPS o właściwej dokładności.")
 	}
 	return a.saveGuardPresence(u.ID, in)
