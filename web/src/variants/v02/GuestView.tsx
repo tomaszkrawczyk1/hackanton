@@ -652,24 +652,6 @@ export const GuestView: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
                     TEKST
                   </button>
                 </div>
-                <div className="v02-house-strip">
-                  <span className="v02-label">W DOMU</span>
-                  <strong>3/4</strong>
-                  <span className="v02-mono">ZOSIA · BARTEK · OLA</span>
-                </div>
-              </section>
-
-              <section className="v02-panel v02-panel--status">
-                <div className="v02-panel-head">
-                  <h2>STATUS DOMU</h2>
-                  <span className="v02-mono">TERAZ</span>
-                </div>
-                <ul className="v02-house-rows">
-                  <li><span>DOMOWNICY</span><strong>3/4</strong></li>
-                  <li><span>DRZWI</span><strong>ZAMKNIĘTE</strong></li>
-                  <li><span>STRAŻNIK</span><strong className="is-fresh">CZUWA</strong></li>
-                  <li><span>KAMERA</span><strong>ONLINE</strong></li>
-                </ul>
               </section>
 
               {view === 'ended' && (
@@ -701,7 +683,7 @@ export const GuestView: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
               <div className="v02-speakers">
                 <div className={`v02-speaker${lastLine?.role === 'visitor' ? ' is-speaking' : ''}`}>
                   <span className="v02-speaker-tag">GOŚĆ</span>
-                  <strong>KURIER INPOST</strong>
+                  <strong>ROZMÓWCA</strong>
                   <span className="v02-speaker-state">{lastLine?.role === 'visitor' ? 'MÓWI' : 'SŁUCHA'}</span>
                 </div>
                 <div className={`v02-speaker v02-speaker--ai${lastLine?.role === 'assistant' ? ' is-speaking' : ''}`}>

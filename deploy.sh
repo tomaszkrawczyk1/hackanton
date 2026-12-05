@@ -9,7 +9,16 @@ upload=
 cleanup() {
     rm -rf -- "$build_dir"
     if [[ -n "$upload" ]]; then
-        ssh "$host" "rm -f -- '$upload'" || true
+        on_host rm -f -- "$upload" || true
+    fi
+}
+on_host() {
+    if [[ "${DEPLOY_LOCAL:-0}" == 1 ]]; then
+        "$@"
+    else
+        local command
+        printf -v command '%q ' "$@"
+        ssh "$host" "$command"
     fi
 }
 trap cleanup EXIT
@@ -17,9 +26,13 @@ trap cleanup EXIT
 (cd web && npm run build)
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$build_dir/domownik" .
 
-upload=$(ssh "$host" 'mktemp "$HOME/domownik/.domownik.XXXXXXXX"')
-scp "$build_dir/domownik" "$host:$upload"
-ssh "$host" bash -se -- "$upload" <<'REMOTE'
+upload=$(on_host bash -c 'mktemp "$HOME/domownik/.domownik.XXXXXXXX"')
+if [[ "${DEPLOY_LOCAL:-0}" == 1 ]]; then
+    cp "$build_dir/domownik" "$upload"
+else
+    scp "$build_dir/domownik" "$host:$upload"
+fi
+on_host bash -se -- "$upload" <<'REMOTE'
 chmod 0755 "$1"
 mv -f -- "$1" "$HOME/domownik/domownik"
 systemctl --user restart domownik.service
