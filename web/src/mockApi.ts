@@ -4,6 +4,7 @@ import type {
   CalendarEvent,
   Category,
   ChatAction,
+  DomofonVisit,
   GuardLogKind,
   Product,
   ReceiptScanResult,
@@ -30,6 +31,7 @@ const now = new Date();
 const today = addDays(now, 0);
 let nextId = 500;
 let loggedIn = true;
+const mockVisits = new Map<number, { token: string; visit: DomofonVisit }>();
 
 let state: AppState = {
   me: {
@@ -828,6 +830,78 @@ export async function mockRequest<T>(
   }
 
   if (path === 'api/demo') {
+    return { ok: true } as T;
+  }
+
+  if (path === 'api/domofon/visits' && method === 'POST') {
+    const body = options.json as { mode: 'text' | 'live' };
+    const id = nextId++;
+    const token = `mock-tok-${id}`;
+    const visit: DomofonVisit = {
+      id,
+      mode: body.mode ?? 'text',
+      name: 'Gość przy domofonie',
+      purpose: 'Nowe połączenie',
+      created: Math.floor(Date.now() / 1000),
+      ended: 0,
+      transcript: [
+        {
+          role: 'assistant',
+          text: 'Dzień dobry! Tu Domofon AI mieszkania nr 7. W czym mogę pomóc?',
+          at: Math.floor(Date.now() / 1000),
+        },
+      ],
+      outcome: 'active',
+      opened: 0,
+    };
+    mockVisits.set(id, { token, visit });
+    return { id, token } as T;
+  }
+
+  if (path.match(/^api\/domofon\/visits\/\d+\/text$/) && method === 'POST') {
+    await sleep(450);
+    const id = Number(path.split('/')[3]);
+    const body = options.json as { token: string; text: string };
+    const entry = mockVisits.get(id);
+    if (!entry) throw new ApiError(404, 'Nie znaleziono wizyty.');
+    if (entry.token !== body.token) throw new ApiError(401, 'Nieprawidłowy token.');
+    const nowSec = Math.floor(Date.now() / 1000);
+    entry.visit.transcript.push({ role: 'visitor', text: body.text, at: nowSec });
+    const low = body.text.toLowerCase();
+    let reply = 'Dziękuję, przekazałem informację domownikom. Proszę chwilę poczekać.';
+    if (low.includes('zos') || low.includes('koleżank') || low.includes('wpuść')) {
+      entry.visit.name = 'Koleżanki Zosi';
+      entry.visit.purpose = 'Zapowiedziana wizyta';
+      entry.visit.opened = nowSec;
+      entry.visit.outcome = 'opened';
+      reply = 'Witajcie! Zosia zostawiła dyspozycję, żeby was wpuścić. Już otwieram drzwi!';
+      entry.visit.transcript.push({ role: 'assistant', text: reply, at: nowSec });
+      entry.visit.transcript.push({ role: 'system', text: 'Drzwi otwarte zdalnie.', at: nowSec });
+      return { reply, visit: { ...entry.visit, transcript: [...entry.visit.transcript] } } as T;
+    }
+    if (low.includes('kurier') || low.includes('paczk') || low.includes('inpost')) {
+      entry.visit.name = 'Kurier InPost';
+      entry.visit.purpose = 'Dostawa paczki';
+      reply = 'Dzień dobry! Domownik zostawił instrukcję: „Paczkę proszę zostawić u sąsiada spod 4”.';
+    }
+    entry.visit.transcript.push({ role: 'assistant', text: reply, at: nowSec });
+    return { reply, visit: { ...entry.visit, transcript: [...entry.visit.transcript] } } as T;
+  }
+
+  if (path.match(/^api\/domofon\/visits\/\d+\/text$/) && method === 'GET') {
+    const id = Number(path.split('/')[3]);
+    const entry = mockVisits.get(id);
+    if (!entry) throw new ApiError(404, 'Nie znaleziono wizyty.');
+    return { visit: { ...entry.visit, transcript: [...entry.visit.transcript] } } as T;
+  }
+
+  if (path.match(/^api\/domofon\/visits\/\d+\/end$/) && method === 'POST') {
+    const id = Number(path.split('/')[3]);
+    const entry = mockVisits.get(id);
+    if (entry && !entry.visit.ended) {
+      entry.visit.ended = Math.floor(Date.now() / 1000);
+      if (entry.visit.outcome === 'active') entry.visit.outcome = 'ended';
+    }
     return { ok: true } as T;
   }
 

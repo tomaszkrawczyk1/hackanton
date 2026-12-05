@@ -2,6 +2,7 @@ import type {
   AppState,
   Category,
   ChatAction,
+  DomofonVisit,
   ReceiptScanResult,
   RecipesResult,
   ShoppingSuggestResult,
@@ -15,7 +16,13 @@ export class ApiError extends Error {
   }
 }
 
-const USE_MOCK = import.meta.env.DEV && import.meta.env.MODE === 'mock';
+export const USE_MOCK = import.meta.env.DEV && import.meta.env.MODE === 'mock';
+
+export function domofonWsUrl(visitId: number, token: string): string {
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const base = window.location.pathname.replace(/\/[^/]*$/, '/');
+  return `${proto}//${window.location.host}${base}api/domofon/visits/${visitId}/live?token=${encodeURIComponent(token)}`;
+}
 
 // Server clock offset (server minus browser, ms), narrowed from the HTTP Date header of each
 // response. The header has whole seconds, so every response bounds the offset to an interval
@@ -51,6 +58,7 @@ async function request<T>(
     json?: unknown;
     body?: BodyInit;
     contentType?: string;
+    headers?: Record<string, string>;
     timeoutMs?: number;
   } = {}
 ): Promise<T> {
@@ -63,7 +71,7 @@ async function request<T>(
   const timeout = options.timeoutMs ?? 20_000;
   const timer = window.setTimeout(() => controller.abort(), timeout);
 
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
   let body: BodyInit | undefined = options.body;
 
   if (options.json !== undefined) {
@@ -260,4 +268,23 @@ export const api = {
     request<{ ok: boolean }>('api/guard', { method: 'PATCH', json: { delay } }),
 
   resetGuard: () => request<{ ok: boolean }>('api/guard/reset', { method: 'POST', json: {} }),
+
+  // --- Domofon AI (panel gościa) ---
+  createDomofonVisit: (mode: 'text' | 'live') =>
+    request<{ id: number; token: string }>('api/domofon/visits', { method: 'POST', json: { mode } }),
+
+  sendDomofonText: (id: number, token: string, text: string) =>
+    request<{ reply: string; visit: DomofonVisit }>(`api/domofon/visits/${id}/text`, {
+      method: 'POST',
+      json: { token, text },
+      timeoutMs: 45_000,
+    }),
+
+  getDomofonTextVisit: (id: number, token: string) =>
+    request<{ visit: DomofonVisit }>(`api/domofon/visits/${id}/text`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+
+  endDomofonVisit: (id: number, token: string) =>
+    request<{ ok: boolean }>(`api/domofon/visits/${id}/end`, { method: 'POST', json: { token } }),
 };

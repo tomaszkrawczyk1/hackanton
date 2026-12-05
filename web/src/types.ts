@@ -201,4 +201,24 @@ export interface ShoppingSuggestResult {
   left: number; // grosze
 }
 
+export type DomofonTranscriptRole = 'visitor' | 'assistant' | 'member' | 'system';
+
+export interface DomofonTranscriptEntry {
+  role: DomofonTranscriptRole;
+  text: string;
+  at: number; // unix seconds
+}
+
+export interface DomofonVisit {
+  id: number;
+  mode: 'live' | 'text';
+  name: string;
+  purpose: string;
+  created: number; // unix seconds
+  ended: number; // unix seconds, 0 if active
+  transcript: DomofonTranscriptEntry[];
+  outcome: string;
+  opened: number; // unix seconds, 0 if not opened
+}
+
 export type TabId = 'fridge' | 'chef' | 'home' | 'guard' | 'shopping' | 'chat';

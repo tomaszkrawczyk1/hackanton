@@ -11,6 +11,7 @@ import { ProfileSheet } from './components/ProfileSheet';
 import { AuthView } from './views/AuthView';
 import { ChatView } from './views/ChatView';
 import { ChefView } from './views/ChefView';
+import { DomofonGuestView } from './views/DomofonGuestView';
 import { FridgeView } from './views/FridgeView';
 import { GuardView } from './views/GuardView';
 import { HomeView } from './views/HomeView';
@@ -31,7 +32,12 @@ function initialTab(): TabId {
   return 'fridge';
 }
 
+function isGuestHash(): boolean {
+  return window.location.hash === '#domofon-gosc';
+}
+
 export const App: React.FC = () => {
+  const [guestMode, setGuestMode] = useState(isGuestHash);
   const [state, setState] = useState<AppState | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -74,6 +80,12 @@ export const App: React.FC = () => {
         setLoading(false);
       }
     }
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => setGuestMode(isGuestHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
   useEffect(() => {
@@ -170,6 +182,17 @@ export const App: React.FC = () => {
           Spróbuj ponownie
         </button>
       </div>
+    );
+  }
+
+  if (guestMode) {
+    return (
+      <DomofonGuestView
+        onBack={() => {
+          window.location.hash = '';
+          setGuestMode(false);
+        }}
+      />
     );
   }
 

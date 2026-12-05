@@ -3047,3 +3047,475 @@ p {
     opacity: 0.12;
   }
 }
+
+/* --- Domofon AI Guest Simulator (#domofon-gosc) --- */
+
+.domofon-guest-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 20% 10%, #153243 0%, #0b1923 55%, #071017 100%);
+  color: #f0f6fa;
+}
+
+.domofon-guest-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 1px solid rgba(182, 203, 217, 0.16);
+  background: rgba(7, 16, 23, 0.72);
+  backdrop-filter: blur(10px);
+}
+
+.domofon-guest-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.domofon-led {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #475569;
+  box-shadow: 0 0 0 4px rgba(71, 85, 105, 0.25);
+}
+
+.domofon-led--on {
+  background: #22c55e;
+  box-shadow: 0 0 14px #22c55e, 0 0 0 4px rgba(34, 197, 94, 0.25);
+}
+
+.domofon-led--wait {
+  background: #f59e0b;
+  box-shadow: 0 0 14px #f59e0b, 0 0 0 4px rgba(245, 158, 11, 0.25);
+}
+
+.domofon-guest-unit {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: #8fb3c9;
+  font-weight: 700;
+}
+
+.domofon-guest-title {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.domofon-guest-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.domofon-mode-switch {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.domofon-mode-btn {
+  border: none;
+  background: transparent;
+  color: #b7cad8;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.domofon-mode-btn--active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.domofon-back-btn {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2edf4;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.domofon-guest-main {
+  flex: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.domofon-door-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #15803d, #1f8a5b);
+  color: #ffffff;
+  box-shadow: 0 12px 32px rgba(31, 138, 91, 0.4);
+}
+
+.domofon-door-banner strong {
+  display: block;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+
+.domofon-door-banner span {
+  font-size: 15px;
+  opacity: 0.92;
+}
+
+.domofon-door-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #bbf7d0;
+  box-shadow: 0 0 16px #bbf7d0;
+  flex-shrink: 0;
+}
+
+.domofon-guest-error {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(201, 59, 43, 0.22);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  font-size: 15px;
+}
+
+.domofon-idle-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 24px 12px;
+  text-align: center;
+}
+
+.domofon-speaker-grille {
+  display: grid;
+  grid-template-columns: repeat(6, 10px);
+  gap: 10px;
+  padding: 18px 24px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.domofon-speaker-grille span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(182, 203, 217, 0.3);
+}
+
+.domofon-ring-btn {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 3px solid #38bdf8;
+  background: radial-gradient(circle at 35% 30%, #0e7490, #073b4c);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 0 48px rgba(14, 116, 144, 0.55), inset 0 2px 12px rgba(255, 255, 255, 0.2);
+  transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+}
+
+.domofon-ring-btn:active {
+  transform: scale(0.97);
+}
+
+.domofon-ring-pulse {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  animation: domofon-pulse 2.2s infinite ease-out;
+  pointer-events: none;
+}
+
+@keyframes domofon-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+}
+
+.domofon-ring-label {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.domofon-ring-sub {
+  font-size: 13px;
+  color: #bae6fd;
+  max-width: 170px;
+  line-height: 1.3;
+}
+
+.domofon-idle-hint {
+  max-width: 460px;
+  font-size: 16px;
+  color: #9cb8ca;
+}
+
+.domofon-call-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.domofon-call-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.domofon-call-badges,
+.domofon-call-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.domofon-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  color: #dbeafe;
+}
+
+.domofon-pill--ok {
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+}
+
+.domofon-pill--warn {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
+.domofon-ctrl-btn {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f0f6fa;
+  padding: 8px 13px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.domofon-ctrl-btn--muted {
+  background: rgba(201, 59, 43, 0.25);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+.domofon-end-btn {
+  border: none;
+  background: #c93b2b;
+  color: #ffffff;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.domofon-new-btn {
+  border: none;
+  background: var(--accent);
+  color: #ffffff;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.domofon-vu-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.domofon-vu-label {
+  font-size: 12px;
+  color: #9cb8ca;
+  font-weight: 600;
+}
+
+.domofon-vu-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.domofon-vu-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0ea5e9, #22c55e);
+  transition: width 80ms linear;
+}
+
+.domofon-subtitles {
+  flex: 1;
+  min-height: 260px;
+  max-height: 52vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.domofon-line {
+  padding: 12px 16px;
+  border-radius: 14px;
+  max-width: 88%;
+}
+
+.domofon-line--visitor {
+  align-self: flex-end;
+  background: #0e7490;
+  color: #ffffff;
+}
+
+.domofon-line--assistant {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+
+.domofon-line--member {
+  align-self: flex-start;
+  background: rgba(31, 138, 91, 0.28);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  color: #dcfce7;
+}
+
+.domofon-line--system {
+  align-self: center;
+  background: rgba(255, 255, 255, 0.06);
+  color: #9cb8ca;
+  font-size: 14px;
+}
+
+.domofon-line--draft {
+  opacity: 0.88;
+  border: 1px dashed rgba(56, 189, 248, 0.5);
+}
+
+.domofon-line-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  opacity: 0.78;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.domofon-line-text {
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.domofon-guest-composer-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.domofon-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.domofon-quick-chip {
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(14, 116, 144, 0.25);
+  color: #e0f2fe;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.domofon-guest-form {
+  display: flex;
+  gap: 10px;
+}
+
+.domofon-guest-form input {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.domofon-guest-form input::placeholder {
+  color: #9cb8ca;
+}
+
+.domofon-guest-form button {
+  border: none;
+  background: var(--accent);
+  color: #ffffff;
+  padding: 0 22px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.domofon-guest-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
