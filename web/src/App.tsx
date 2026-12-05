@@ -207,7 +207,7 @@ export const App: React.FC = () => {
             </div>
             <div>
               <div className="rail-title">Domownik</div>
-              <div className="rail-sub">W domu: {homeCount}/{state.users.length}</div>
+              <div className="rail-sub">W domu {homeCount}/{state.users.length}</div>
             </div>
           </div>
 
@@ -237,7 +237,7 @@ export const App: React.FC = () => {
               className="rail-action"
               onClick={() => setNotifsOpen(true)}
             >
-              <BellIcon size={19} />
+              <BellIcon size={20} />
               <span>Powiadomienia</span>
               {unreadNotifs > 0 && <span className="badge">{unreadNotifs}</span>}
             </button>

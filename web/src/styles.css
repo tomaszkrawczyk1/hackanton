@@ -268,7 +268,7 @@ p {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 6px 2px;
+  padding: 4px 2px;
   border: none;
   background: transparent;
   color: var(--ink-muted);
@@ -283,19 +283,27 @@ p {
   transform: scale(0.94);
 }
 
+/* Same active look as the desktop rail: accent text and a soft pill behind the icon */
 .bottom-tab--active {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .bottom-tab-icon {
   position: relative;
   display: inline-flex;
+  padding: 2px 14px;
+  border-radius: 999px;
+  transition: background 120ms var(--ease-out);
+}
+
+.bottom-tab--active .bottom-tab-icon {
+  background: var(--accent-soft);
 }
 
 .bottom-tab-icon .tab-dot {
   position: absolute;
-  top: -2px;
-  right: -5px;
+  top: 0;
+  right: 9px;
 }
 
 .tab-dot {
