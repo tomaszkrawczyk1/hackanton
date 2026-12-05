@@ -194,8 +194,6 @@ export function useGuardDemo(
         const device = (scenario === 'home' ? phone : guest) ?? fail();
         set(3, scenario === 'home' ? 'Wracasz do domu: Twój telefon łączy się z domowym Wi-Fi…' : `Wchodzi gość: ${device.name} łączy się z Wi-Fi…`);
         await pause(1500);
-        // After a Reset by someone else, connecting would only log a Wi-Fi connection.
-        if ((await api.getState()).guard.status !== 'counting') fail();
         await act(() => api.guardWifi(device.id, true));
         const end = (await waitFor((s) => s.guard.status === 'idle', 3000)).guard;
         if (end.log[0]?.kind !== (scenario === 'home' ? 'ok' : 'guest')) fail();
