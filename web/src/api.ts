@@ -17,6 +17,33 @@ export class ApiError extends Error {
 
 const USE_MOCK = import.meta.env.DEV && import.meta.env.MODE === 'mock';
 
+// Server clock offset (server minus browser, ms), narrowed from the HTTP Date header of each
+// response. The header has whole seconds, so every response bounds the offset to an interval
+// and the intersection of those intervals stays stable between polls.
+let offsetLo = -Infinity;
+let offsetHi = Infinity;
+
+function noteServerDate(header: string | null, sentAt: number, receivedAt: number) {
+  const server = header ? Date.parse(header) : NaN;
+  if (Number.isNaN(server)) return;
+  const lo = server - receivedAt;
+  const hi = server + 1000 - sentAt;
+  if (lo > offsetHi || hi < offsetLo) {
+    // One of the clocks jumped: start over.
+    offsetLo = lo;
+    offsetHi = hi;
+  } else {
+    offsetLo = Math.max(offsetLo, lo);
+    offsetHi = Math.min(offsetHi, hi);
+  }
+}
+
+/** Current server time in ms, estimated from the browser clock. */
+export function serverNow(): number {
+  if (!Number.isFinite(offsetLo)) return Date.now();
+  return Date.now() + (offsetLo + offsetHi) / 2;
+}
+
 async function request<T>(
   path: string,
   options: {
@@ -47,6 +74,7 @@ async function request<T>(
   }
 
   try {
+    const sentAt = Date.now();
     const res = await fetch(path, {
       method: options.method ?? 'GET',
       headers,
@@ -54,6 +82,7 @@ async function request<T>(
       credentials: 'same-origin',
       signal: controller.signal,
     });
+    noteServerDate(res.headers.get('Date'), sentAt, Date.now());
 
     const text = await res.text();
     let data: unknown = null;
@@ -213,4 +242,22 @@ export const api = {
   loadDemo: () => request<{ ok: boolean }>('api/demo', { method: 'POST', json: {} }),
 
   dropDemo: () => request<{ ok: boolean }>('api/demo', { method: 'DELETE' }),
+
+  guardDoor: () => request<{ ok: boolean }>('api/guard/door', { method: 'POST', json: {} }),
+
+  guardWifi: (id: number, connected: boolean) =>
+    request<{ ok: boolean }>('api/guard/wifi', { method: 'POST', json: { id, connected } }),
+
+  addGuardDevice: (name: string) =>
+    request<{ ok: boolean }>('api/guard/devices', { method: 'POST', json: { name } }),
+
+  deleteGuardDevice: (id: number) =>
+    request<{ ok: boolean }>(`api/guard/devices/${id}`, { method: 'DELETE' }),
+
+  dismissAlarm: () => request<{ ok: boolean }>('api/guard/dismiss', { method: 'POST', json: {} }),
+
+  patchGuard: (delay: number) =>
+    request<{ ok: boolean }>('api/guard', { method: 'PATCH', json: { delay } }),
+
+  resetGuard: () => request<{ ok: boolean }>('api/guard/reset', { method: 'POST', json: {} }),
 };
