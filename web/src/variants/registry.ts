@@ -16,7 +16,8 @@ for (const mod of Object.values(modules)) {
 export function normalizeVariantId(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const cleaned = raw.trim().toLowerCase();
-  if (!cleaned || cleaned === 'default') return null;
+  if (!cleaned || cleaned === 'classic') return 'classic';
+  if (cleaned === 'default') return 'v02';
   if (/^\d{1,2}$/.test(cleaned)) {
     return `v${cleaned.padStart(2, '0')}`;
   }
@@ -36,6 +37,7 @@ export function resolveWebVariant(): WebVariantDefinition | null {
     raw = (import.meta.env.VITE_UI_VARIANT as string | undefined) ?? null;
   }
   const id = normalizeVariantId(raw);
-  if (!id) return null;
-  return WEB_VARIANTS[id] ?? null;
+  if (id === 'classic') return null;
+  if (!id) return WEB_VARIANTS['v02'] ?? null;
+  return WEB_VARIANTS[id] ?? WEB_VARIANTS['v02'] ?? null;
 }
