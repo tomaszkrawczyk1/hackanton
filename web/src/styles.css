@@ -1164,6 +1164,27 @@ p {
   color: var(--ink-muted);
 }
 
+.presence-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Wi-Fi of the person's phone, coloured like the guard's Wi-Fi switch */
+.wifi-mark {
+  display: inline-flex;
+  color: var(--ink-subtle);
+}
+
+.wifi-mark--on {
+  color: var(--fresh);
+}
+
+.section-note {
+  margin-top: 10px;
+}
+
 .segmented {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));

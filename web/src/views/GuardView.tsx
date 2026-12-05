@@ -220,7 +220,7 @@ export const GuardView: React.FC<GuardViewProps> = ({ state, demo, onRefresh, on
                           {title} {owner && owner.id === state.me.id && <span className="muted-tag">(Ty)</span>}
                         </div>
                         <div className="list-row-sub">
-                          {d.trusted ? 'Telefon · zaufany' : 'Gość · niezaufane'} · {on ? 'w Wi-Fi' : 'poza siecią'}
+                          {d.trusted ? 'Telefon · zaufany' : 'Gość · niezaufane'} · {on ? 'w Wi-Fi' : 'poza Wi-Fi'}
                         </div>
                       </div>
                     </div>
