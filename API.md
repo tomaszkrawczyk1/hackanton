@@ -55,6 +55,7 @@ Alergeny: `gluten, mleko, jaja, orzechy, orzeszki ziemne, soja, ryby, skorupiaki
 - `PATCH api/settings` dowolne z `{equipment:string[], budget:int(grosze)}`
 
 ## Kalendarz i czat
+- `GET api/events?from=unix&to=unix` → `{events}`: wpisy nachodzące na zakres (najwyżej 62 dni), w tym samym kształcie co w `state`
 - `POST api/events` `{title,start:"RRRR-MM-DDTHH:MM",end:"RRRR-MM-DDTHH:MM",source?:"manual"|"chat"}`
 - `DELETE api/events/{id}`: tylko własne
 - `POST api/chat` `{messages:[{role:"user"|"assistant",content}]}` (ostatnie 10) →

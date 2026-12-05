@@ -252,4 +252,4 @@ export interface GuardCameraConfig {
   enabled: boolean;
 }
 
-export type TabId = 'fridge' | 'chef' | 'home' | 'guard' | 'shopping' | 'chat';
+export type TabId = 'fridge' | 'chef' | 'home' | 'calendar' | 'guard' | 'shopping' | 'chat';

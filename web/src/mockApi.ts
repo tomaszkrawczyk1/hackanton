@@ -780,6 +780,13 @@ export async function mockRequest<T>(
     return { ok: true } as T;
   }
 
+  if (path.startsWith('api/events?') && method === 'GET') {
+    const q = new URLSearchParams(path.split('?')[1]);
+    const from = Number(q.get('from'));
+    const to = Number(q.get('to'));
+    return { events: state.events.filter((e) => e.end > from && e.start < to) } as T;
+  }
+
   if (path.startsWith('api/events/') && method === 'DELETE') {
     const id = Number(path.split('/')[2]);
     state.events = state.events.filter((e) => e.id !== id);

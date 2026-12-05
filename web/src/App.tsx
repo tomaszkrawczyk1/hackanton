@@ -3,12 +3,13 @@ import { api, ApiError, serverNow } from './api';
 import { storageGet, storageSet } from './constants';
 import { userInitial } from './format';
 import type { AppState, TabId } from './types';
-import { BellIcon, ChatIcon, ChefIcon, FridgeIcon, HomeIcon, ShieldIcon, ShoppingIcon } from './components/Icons';
+import { BellIcon, CalendarIcon, ChatIcon, ChefIcon, FridgeIcon, HomeIcon, ShieldIcon, ShoppingIcon } from './components/Icons';
 import { AlarmOverlay } from './components/AlarmOverlay';
 import { useGuardDemo } from './guardDemo';
 import { NotifsSheet } from './components/NotifsSheet';
 import { ProfileSheet } from './components/ProfileSheet';
 import { AuthView } from './views/AuthView';
+import { CalendarView } from './views/CalendarView';
 import { ChatView } from './views/ChatView';
 import { ChefView } from './views/ChefView';
 import { DomofonGuestView } from './views/DomofonGuestView';
@@ -22,6 +23,7 @@ const TABS: { id: TabId; label: string; icon: React.FC<{ size?: number }> }[] = 
   { id: 'fridge', label: 'Lodówka', icon: FridgeIcon },
   { id: 'chef', label: 'Kucharz', icon: ChefIcon },
   { id: 'home', label: 'Dom', icon: HomeIcon },
+  { id: 'calendar', label: 'Kalendarz', icon: CalendarIcon },
   { id: 'guard', label: 'Strażnik', icon: ShieldIcon },
   { id: 'shopping', label: 'Zakupy', icon: ShoppingIcon },
   { id: 'chat', label: 'Czat', icon: ChatIcon },
@@ -352,6 +354,9 @@ export const App: React.FC = () => {
             </div>
             {tab === 'home' && (
               <ActiveHomeView state={state} onRefresh={refreshState} onToast={showToast} />
+            )}
+            {tab === 'calendar' && (
+              <CalendarView state={state} onRefresh={refreshState} onToast={showToast} />
             )}
             {tab === 'guard' && (
               <ActiveGuardView state={state} demo={guardDemo} onRefresh={refreshState} onToast={showToast} onDismiss={dismissAlarm} />

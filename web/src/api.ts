@@ -1,5 +1,6 @@
 import type {
   AppState,
+  CalendarEvent,
   Category,
   ChatAction,
   ChatHistoryMessage,
@@ -229,6 +230,9 @@ export const api = {
 
   addEvent: (payload: { title: string; start: string; end: string; source?: 'manual' | 'chat' }) =>
     request<{ ok: boolean }>('api/events', { method: 'POST', json: payload }),
+
+  listEvents: (from: number, to: number) =>
+    request<{ events: CalendarEvent[] }>(`api/events?from=${from}&to=${to}`),
 
   deleteEvent: (id: number) =>
     request<{ ok: boolean }>(`api/events/${id}`, { method: 'DELETE' }),
