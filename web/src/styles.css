@@ -3086,7 +3086,9 @@ p {
   .tab-dot--alarm,
   .guard-status--alarm .guard-status-icon,
   .gh-wave--live,
-  .alarm-icon {
+  .alarm-icon,
+  .demo-step--now,
+  .spinner {
     animation: none !important;
   }
 
