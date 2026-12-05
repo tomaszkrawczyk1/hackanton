@@ -1,6 +1,24 @@
-# Domownik
+# Lares
 
-Domownik to system domowy łączący serwer Go + SQLite, panel webowy React (neo-brutalizm `v02`) oraz aplikację mobilną Expo (`mobile/`).
+> Domowy opiekun z AI: odbiera domofon, pilnuje drzwi i pamięta, kto jest w domu.
+
+Lares to system domowy łączący serwer Go + SQLite, panel webowy React (neo-brutalizm `v02`) oraz aplikację mobilną Expo (`mobile/`). Nazwa pochodzi od rzymskich Larów, opiekunów domowego ogniska.
+
+> **Uwaga o nazwie:** produkt nazywa się Lares, ale identyfikatory techniczne (moduł Go, binarka i katalog `cmd/domownik`, plik `domownik.db`, jednostki `domownik*.service`) zachowują historyczną nazwę `domownik`. Dzięki temu istniejące wdrożenia i skrypty działają bez zmian.
+
+## Spis treści
+
+- [Główne funkcje](#główne-funkcje)
+- [Jak to działa](#jak-to-działa)
+- [Stos technologiczny](#stos-technologiczny)
+- [Architektura](#architektura)
+- [Struktura repozytorium](#struktura-repozytorium)
+- [Uruchomienie lokalne](#uruchomienie-lokalne)
+- [Zmienne środowiskowe](#zmienne-środowiskowe)
+- [Demo](#demo-tailscale-kafelki-nagrania)
+- [Testy](#testy)
+- [Deploy](#deploy)
+- [Rozwiązywanie problemów](#rozwiązywanie-problemów)
 
 ## Główne funkcje
 
@@ -8,6 +26,25 @@ Domownik to system domowy łączący serwer Go + SQLite, panel webowy React (neo
 - **Strażnik** — wykrywanie włamań łączące czujnik drzwi/kamerę (ROI + nagrania, detekcja gestu machania MoViNet na GPU PC) z obecnością domowników (Wi-Fi routera, GPS z telefonu, kalendarz). Odliczanie (weryfikacja 30 s + ostrzeżenie 10 s), alarm na wszystkich ekranach i powiadomienia push.
 - **Agent domowy (Hermes)** — asynchroniczny czat z agentem przez `HERMES_URL` + MCP (`POST /internal/agent/mcp`), który odpowiada przez `answer()`, zarządza kalendarzem, zapowiedziami gości i odpowiada na pytania z domofonu.
 - **Kalendarz i obecność** — wspólny kalendarz domu, import iCal (`.ics` / URL), eksport własnego feedu `cal/<token>.ics` oraz tygodniowe sloty obecności (`fixed_schedules`).
+
+## Jak to działa
+
+**Gość przy drzwiach.** Gość otwiera panel gościa (`/#domofon-gosc`) i rozmawia z Domofonem AI głosowo (Gemini Live) lub tekstowo. Asystent porównuje to, co mówi gość, z zapowiedzianymi wizytami, powiadamia domowników i pozwala im zdalnie otworzyć drzwi z aplikacji.
+
+**Włamanie lub wejście domownika.** Otwarcie drzwi (czujnik lub kamera) uruchamia Strażnika, jeśli nikt zaufany nie jest w domu. Obecność wynika z kolejno: ręcznego wyboru z dzisiaj, zaufanego telefonu w Wi-Fi routera, kalendarza i tygodniowych slotów. Strażnik przechodzi stany `idle` → `counting` → `alarm`. Weryfikacja trwa 30 s, potem następuje 10 s ostrzeżenia. Alarm można wyciszyć w aplikacji albo gestem machania rozpoznanym na PC z GPU.
+
+**Czat z agentem domu.** Wiadomości z czatu trafiają asynchronicznie do agenta Hermes. Agent odpowiada przez narzędzie MCP `answer()`, może też dodawać wydarzenia do kalendarza i zarządzać zapowiedziami gości.
+
+## Stos technologiczny
+
+| Warstwa | Technologie |
+| --- | --- |
+| Backend | Go 1.26, SQLite, HTTP + WebSocket |
+| Web | React, Vite, TypeScript, osadzony w binarce Go (`web/embed.go`) |
+| Mobile | Expo / React Native, TypeScript, Expo Push |
+| AI | bramka LLM zgodna z OpenAI, Gemini Live (głos), Hermes Gateway + MCP |
+| Wizja | MoViNet na PC z GPU (detekcja gestu), `ffmpeg` (klipy kamery) |
+| Deploy | statyczna binarka Go, `systemd`, skrypt `deploy.sh` |
 
 ## Architektura
 
@@ -121,4 +158,17 @@ Kontrakt API znajduje się w [API.md](API.md).
 
 ## Deploy
 
-Skrypt `./deploy.sh` buduje frontend (`web`), kompiluje statyczną binarkę Go (`./cmd/domownik`), wysyła ją na `srv@srv`, restartuje `domownik.service` i weryfikuje odpowiedź `https://dashboard.zxcvbnms.dev/`.
+Skrypt `./deploy.sh` buduje frontend (`web`), kompiluje statyczną binarkę Go (`./cmd/domownik`), wysyła ją na `srv@srv`, restartuje `domownik.service` i weryfikuje odpowiedź `https://dashboard.zxcvbnms.dev/`. Z `DEPLOY_LOCAL=1` skrypt wykonuje te same kroki lokalnie, bez SSH.
+
+## Rozwiązywanie problemów
+
+| Objaw | Przyczyna i rozwiązanie |
+| --- | --- |
+| `go build` kończy się błędem o brakującym `web/dist` | Frontend jest osadzany w binarce. Najpierw uruchom `cd web && npm ci && npm run build`. |
+| Strona ładuje się, ale logowanie nie zapisuje sesji | Na lokalnym HTTP ustaw `INSECURE=1` i `COOKIE_PATH=/`. |
+| Nie znam kodu zaproszenia do pierwszego konta | Odczytaj go z bazy poleceniem z sekcji „Frontend i backend Go". |
+| Telefon nie łączy się z serwerem | `127.0.0.1` wskazuje na sam telefon. Ustaw `EXPO_PUBLIC_API_URL` na adres w LAN lub Tailscale. |
+| Czat nie odpowiada | Sprawdź `HERMES_URL`, `HERMES_API_KEY` i `HOUSE_MCP_TOKEN`. Bez Hermesa użyj `CHAT_AGENT=legacy-llm`. |
+| Domofon nie odpowiada głosem | Sprawdź, czy bramka LLM działa pod `LLM_URL` i `LIVE_URL` (domyślnie `127.0.0.1:8484`). |
+| Alarm nie reaguje na machanie | PC z GPU jest nieosiągalny pod `WAVE_URL`. Strażnik zapisuje klip lokalnie i ostrzega o braku weryfikacji. |
+| Brak klipów z kamery Strażnika | Zainstaluj `ffmpeg` (`sudo dnf install ffmpeg` na Fedorze). |
